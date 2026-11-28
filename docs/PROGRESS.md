@@ -6,8 +6,8 @@
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `cfb79b1` (`Update progress`) / ブランチ `plan` / `origin/plan` と同期 |
-| 未コミットの変更 | M2 の変更（`src/htlc.rs` 新規、`src/{app,keys,main}.rs` 更新） |
+| 直近コミット | `da4d9db` (`m2`) / ブランチ `plan` / `origin/plan` より 1 コミット先行（未 push） |
+| 未コミットの変更 | なし（working tree clean） |
 | 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（16件: 単体13 + 結合3）/ clippy ✅ / fmt ✅ / `--help` ✅ / regtest+electrs で p2wsh・p2tr の HTLC 構築と出力を確認 ✅ |
 | 進行中タスク | なし（M2 完了、M3 未着手） |
 | 次にやること | M3（入金監視・`app::decide()`・タイムアウト exit 1） |
@@ -51,6 +51,7 @@
 
 ## 引き継ぎメモ（セッション再開用）
 
+- M2 は `da4d9db` でコミット済み（`origin/plan` へは未 push）。作業は M3 から再開する
 - 次にやること: M3。`chain.rs` に入金監視（`script_list_unspent` を `POLL_INTERVAL`(1秒) で）、`app.rs` に `decide()`（入金の有無 × locktime 前後 × deadline 超過）と timeout 時の exit 1 を実装する
 - M2 で確定した API と値（そのまま使える）
   - `htlc::HtlcParams::from_test_keys(&secp, locktime)?` → `htlc::Htlc::build(kind, &secp, params)?`（`P2tr` variant は `Box<P2trHtlc>`）
