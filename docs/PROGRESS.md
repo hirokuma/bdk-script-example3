@@ -6,10 +6,10 @@
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `492bceb` (`* before "newtask"`) / ブランチ `plan` |
-| 未コミットの変更 | M0-M1 の変更（`Cargo.toml` / `src/*.rs` / `tests/cli.rs` / `docs/*`） |
-| 直近の検証 | 2026-11-28 実行: build ✅ / test ✅（9 tests）/ clippy ✅ / fmt ✅ |
-| 進行中タスク | なし |
+| 直近コミット | `25b325b` (`m0, m1`) / ブランチ `plan` / working tree clean |
+| 未コミットの変更 | なし |
+| 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（9件）/ clippy ✅ / fmt ✅ / `--help` ✅ / Electrum 未起動時は 10秒で exit 1 ✅ |
+| 進行中タスク | なし（M1 完了、M2 未着手） |
 | 次にやること | M2（`htlc.rs`: OP_SIZE 版 P2WSH/P2TR とスナップショットテスト） |
 
 ## マイルストーン
@@ -47,12 +47,18 @@
 
 ## 引き継ぎメモ（セッション再開用）
 
-- 次にやること: M1。`Cargo.toml` に7クレートを追加し、`consts.rs` / `cli.rs` / `main.rs`（tracing 初期化）/ `keys.rs` / `wallet.rs` / `chain.rs` の骨格を作る
-- 注意: `bdk_wallet 3.2.1` + `bdk_electrum 0.24.1` がコンパイルできない場合は `bdk_electrum 0.23.2` に固定して報告する
-- 注意: taproot スクリプトパスの署名は bdk_wallet に任せず `spend.rs` で手組みする
+- 次にやること: M2。`src/htlc.rs` を作り、P2WSH / P2TR の HTLC スクリプト・アドレス・control block を決定的に構築する（UI への組み込みは M3 以降）
+- 実装メモ（M1 で確認済みの API）
+  - P2WSH: `script::Builder` で `OP_IF / OP_SIZE <32> / OP_EQUALVERIFY / OP_SHA256 <hash> / OP_EQUALVERIFY / <recv_pk33> / OP_CHECKSIG / OP_ELSE / <locktime> / OP_CLTV / OP_DROP / <sender_pk33> / OP_CHECKSIG / OP_ENDIF`、アドレスは `Address::p2wsh(&script, Network::Regtest)`
+  - P2TR: leaf A（claim）と leaf B（redeem）を `TaprootBuilder::new().add_leaf(1, a)?.add_leaf(1, b)?` で束ね、`.finalize(&secp, NUMS_INTERNAL_KEY)?` → `output_key()` / `control_block(&leaf_hash)`、アドレスは `Address::p2tr(&secp, NUMS_INTERNAL_KEY, merkle_root, Network::Regtest)`
+  - preimage は `consts::PREIMAGE_LEN`(32) の固定値、ハッシュは SHA256（`bitcoin::hashes::sha256::Hash::hash`）
+  - CLTV の数値は `Builder::push_int(locktime as i64)`（最小エンコード）
+  - internal key は BIP341 の NUMS 点（既知の秘密鍵を持たない）を使い key path を無効化する
+- テスト: claim スクリプト / leaf A の先頭が `OP_SIZE <32> OP_EQUALVERIFY`、script hex・アドレス・output key の決定性、control block の長さ
+- 制約: 依存追加は禁止（承認済み7クレートのみ）。`spend.rs` は M4 まで作らない（M2 は純粋ロジックのみ）
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
-  > その後に M1 の作業を進めてください。
+  > その後に M2（`src/htlc.rs` の実装とスナップショットテスト）を進めてください。
 
 ## 再開手順
 
