@@ -6,9 +6,11 @@ mod cli;
 mod consts;
 mod htlc;
 mod keys;
+mod spend;
 mod wallet;
 
 use clap::Parser;
+use std::io::IsTerminal;
 use tracing_subscriber::filter::LevelFilter;
 
 use crate::cli::Cli;
@@ -27,13 +29,16 @@ fn main() {
 ///
 /// ログは stderr に出す（stdout は結果のみにしてパイプで扱いやすくする）。
 /// トランザクション内容は `debug!()` で出力しているため、`RUST_LOG=debug` で確認できる。
+/// 端末以外（ファイルやパイプ）へ出すときは ANSI エスケープを付けない（`grep` しやすくするため）。
 fn init_tracing() {
     let level = std::env::var("RUST_LOG")
         .ok()
         .and_then(|raw| raw.parse::<LevelFilter>().ok())
         .unwrap_or(LevelFilter::INFO);
+    let stderr = std::io::stderr();
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
+        .with_ansi(stderr.is_terminal())
         .with_max_level(level)
         .init();
 }

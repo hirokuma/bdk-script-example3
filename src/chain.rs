@@ -3,7 +3,7 @@
 use anyhow::{Context, Result};
 use bdk_electrum::BdkElectrumClient;
 use bdk_electrum::electrum_client::{Client, Config, ElectrumApi};
-use bitcoin::{Script, Txid};
+use bitcoin::{Script, Transaction, Txid};
 
 use crate::consts;
 
@@ -81,6 +81,15 @@ pub fn list_deposits(client: &ElectrumClient, script: &Script) -> Result<Vec<Dep
             height: utxo.height as u32,
         })
         .collect())
+}
+
+/// 署名済みトランザクションを Electrum サーバ経由でブロードキャストする。
+///
+/// 成功するとネットワークが返した txid を返す（手元の `compute_txid()` と一致するはず）。
+pub fn broadcast(client: &ElectrumClient, tx: &Transaction) -> Result<Txid> {
+    client
+        .transaction_broadcast(tx)
+        .context("failed to broadcast the spend transaction")
 }
 
 #[cfg(test)]

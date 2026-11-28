@@ -7,11 +7,11 @@
 | 項目 | 内容 |
 |------|------|
 | 直近コミット | `a796609` (`m3`) / ブランチ `plan` / `origin/plan` より 1 コミット先行（未 push） |
-| 未コミットの変更 | なし（working tree clean） |
-| 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（27件: 単体24 + 結合3）/ clippy ✅ / fmt ✅ / regtest（既定ポート 18443・50001）で入金検知・redeem の CLTV 待ち・deadline 超過の exit 1 を確認 ✅（代替ポート 18446 でも確認済み） |
-| 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 203）。bitcoind / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
-| 進行中タスク | なし（M3 完了、M4 未着手） |
-| 次にやること | M4（`spend.rs`: claim/redeem の TX 構築・署名・broadcast） |
+| 未コミットの変更 | M4 の変更（`src/spend.rs` 新規、`src/app.rs` / `src/chain.rs` / `src/main.rs`、`docs/*`） |
+| 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（40件: 単体37 + 結合3）/ clippy ✅ / fmt ✅ / regtest（既定ポート 18443・50001）で p2wsh claim・p2tr claim・p2wsh redeem・p2tr redeem の broadcast と着金（4件とも block 取り込みを確認）✅ / `RUST_LOG=debug` で TX ダンプ ✅（既定 INFO では出ない） |
+| 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 243）。bitcoind / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
+| 進行中タスク | なし（M4 完了、M5 未着手） |
+| 次にやること | M5（F7 の `full_scan`、異常系の確認、README 更新、`consts.rs` の `#![allow(dead_code)]` 削除） |
 
 ## マイルストーン
 
@@ -23,7 +23,7 @@
 | M1 | walking skeleton（依存追加、`--help`、tracing 初期化、wallet のアドレス表示、Electrum tip 高） | ✅ | build/test/clippy/fmt と `--help` が通る |
 | M2 | `htlc.rs`（OP_SIZE 版 P2WSH/P2TR）とスナップショットテスト | ✅ | F1/F2/F8 のテストが通る |
 | M3 | 入金監視（1秒）・タイムアウト exit 1・`app::decide()` | ✅ | F3/F6 のテストが通る |
-| M4 | `spend.rs`（claim/redeem 署名・witness・`log_tx`）と broadcast | ⬜ | F4/F5/F9/F10 のテストが通る |
+| M4 | `spend.rs`（claim/redeem 署名・witness・`log_tx`）と broadcast | ✅ | F4/F5/F9/F10 のテストが通る |
 | M5 | 異常系・README 更新・regtest 手動検証の記録 | ⬜ | 受け入れ条件（DESIGN §10）を満たす |
 
 ## 決定事項ログ
@@ -55,14 +55,26 @@
 | 2026-11-28 | `main` は `anyhow::Result` を返さず、`error: {:#}` を出して `exit(1)` する | `Result` を返すと `Error: <Debug>` の複数行になり DESIGN §3 の出力形式と合わない | main |
 | 2026-11-28 | regtest 検証は既定ポート（RPC 18443 / Electrum 50001）を使う。占有されている場合のみ代替ポート（bitcoind は `rpcport=18446` + `listen=0`、electrs は `--monitoring-addr` / `--http-addr` を変更）に逃げる | 既定ポートで問題なく動作することを確認済み。代替手順はポート衝突時に electrs が 24224 で panic した実測に基づく | 検証手順 |
 | 2026-11-28 | 既存 datadir の再利用時は `createwallet w` が失敗するため `loadwallet w` で読み込む | `createwallet` は `load_on_startup` を既定で設定しないため、再起動後に RPC が `-18 wallet not loaded` を返した（実測） | 検証手順 |
+| 2026-11-28 | P2WSH の witness は claim `[sig, preimage, <01>, script]` / redeem `[sig, <空>, script]` | `OP_IF` がスタック先頭を消費するため、claim は preimage の下に真値、redeem は空を積む必要がある（regtest で確認済み） | spend |
+| 2026-11-28 | claim は `nLockTime=0` / `sequence=0xFFFFFFFF`、redeem は `nLockTime=locktime` / `sequence=0xFFFFFFFE` | claim に CLTV は不要。redeem は CLTV を有効にしつつ RBF を無効にする（F5） | spend |
+| 2026-11-28 | BIP341 の `codesep_pos` は `0xFFFFFFFF` を渡す（`OP_CODESEPARATOR` を使わないため） | `0` を渡したら bitcoind が `Invalid Schnorr signature` を返した（regtest で実測）。修正後に broadcast 成功 | spend |
+| 2026-11-28 | 手数料は「署名を最大長（ECDSA 73 / schnorr 64 バイト）で見積もった重量 × 手数料率（切り上げ）」 | 実署名はこれより短いため、実行レートが要求レートを下回らない（単体テストで担保） | spend |
+| 2026-11-28 | `--fee-rate` の検証は `app::run` の冒頭で行う | 監視で長時間待った後に引数エラーが判明するのを避ける | app |
+| 2026-11-28 | ログの ANSI 色は stderr が端末のときだけ有効にする | ファイルへリダイレクトするとエスケープが混じり、`grep` で TX ダンプを探せなかった（実測） | main |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- M2 は `da4d9db`、M3 は `a796609` でコミット済み。`origin/plan` へは未 push。作業は M4 から再開する
-- 次にやること: M4。`spend.rs` を作り、`app::monitor()` が返した `Deposit` から claim / redeem の TX を組んで署名・broadcast する（F4/F5/F9/F10）
+- M2 は `da4d9db`、M3 は `a796609` でコミット済み。M4 は未コミット。`origin/plan` へは未 push。作業は M5 から再開する
+- 次にやること: M5。F7（送金先ウォレットの `full_scan` で `balance()` に反映）、異常系の確認、README 更新、`consts.rs` の `#![allow(dead_code)]` 削除
+- M4 で確定した API と値（そのまま使える）
+  - `spend::fee_rate_from_sat_per_vb(f64) -> Result<FeeRate>`（0.5 → 125 sat/kWU、0・負値・NaN・無限大はエラー）
+  - `spend::spend(&secp, &htlc, action, deposit, &payout, fee_rate) -> Result<Spent>`（`Spent { tx, fee }`）
+  - `spend::log_tx(&tx)` / `spend::estimate_weight(...)` / `spend::estimate_vsize(...)`
+  - `chain::broadcast(&client, &tx) -> Result<Txid>`
+  - `app::run` の流れ: `fee_rate` 検証 → HTLC 構築 → `monitor()` → `spend()` → `log_tx()` → `broadcast()` → `spend txid:` を stdout に出力
 - M3 で確定した API と値（そのまま使える）
   - `chain::Deposit { txid, vout, value, height }`、`Deposit::confirmations(tip)` / `is_confirmed(tip)`、`chain::list_deposits(client, script)`
-  - `app::monitor()` が「送金してよい入金」を返す。送金処理は `app::run()` の `let deposit = monitor(...)?;` の直後に差し込む
+  - `app::monitor()` が「送金してよい入金」を返す
   - `app::decide(action, tip, locktime, deadline, Option<Deposit>) -> Decision`（優先順位: 確定済み入金 > deadline 超過 > 入金待ち）
   - 失敗時は `bail!` / `?` で返せば `main` が `error: <理由>` を stderr に出して exit 1 する
 - M2 で確定した API と値（そのまま使える）
@@ -89,10 +101,12 @@
   ```
   ポートが他プロセスに占有されている場合のみ代替: bitcoind は `rpcport=18446` + `listen=0`、electrs は
   `--monitoring-addr 127.0.0.1:24226 --http-addr 127.0.0.1:3012`（既定の 24224 が埋まっていると panic する）
-- 制約: 依存追加は禁止（承認済み7クレートのみ）。`spend.rs` は M4 で作る
+- 制約: 依存追加は禁止（承認済み7クレートのみ）。`spend.rs` は M4 で作成済み
+- 注意: regtest の既定 minrelay は 1 sat/vB のため、`--fee-rate 0.5` のような値は broadcast で拒否される。
+  低いレートを試す場合は bitcoind を `-minrelaytxfee=0` 付きで起動する
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
-  > その後に M4（`spend.rs`: claim/redeem の TX 構築・署名・broadcast）を進めてください。
+  > その後に M5（F7 の `full_scan`、異常系、README、`consts.rs` の `allow(dead_code)` 削除）を進めてください。
 
 ## 再開手順
 
@@ -119,5 +133,5 @@
 
 - M5: `src/consts.rs` の `#![allow(dead_code)]` を削除する（全定数が使われる状態にする）
 - M5: `README.md` を実装内容（コマンド例、`RUST_LOG` の使い方）に合わせて更新する
-- 手動検証: 入金検知（F3）・deadline 超過の exit 1（F6）・redeem の CLTV 待ちは M3 で確認済み。送金（F4/F5）と `full_scan`（F7）は M4〜M5 で確認する
-- M4: `consts::WU_PER_VB` / `VB_PER_KWU` / `STOP_GAP` / `BATCH_SIZE` は未使用のまま（M4 の手数料計算・full_scan で使う）
+- M5: F7（内蔵ウォレットへの着金確認）。`consts::STOP_GAP` / `BATCH_SIZE` はこの実装で使う（`WU_PER_VB` / `VB_PER_KWU` は M4 の手数料計算で使用済み）
+- 手動検証: 入金検知（F3）・deadline 超過の exit 1（F6）・redeem の CLTV 待ちは M3、送金（F4/F5）は M4 で確認済み。残りは `full_scan`（F7）

@@ -10,12 +10,13 @@ use crate::chain::{self, Deposit, ElectrumClient};
 use crate::cli::{Action, Cli};
 use crate::consts;
 use crate::htlc::{self, Htlc};
+use crate::spend;
 use crate::wallet;
 
 /// エントリポイントから呼ばれる本体。
 ///
-/// M3 では HTLC の構築・アドレス表示に続いて入金監視を行い、送金可能になるまで待つ。
-/// 送金トランザクションの構築・署名（M4）はまだ行わない。
+/// HTLC を構築してアドレスを表示し、入金を監視したうえで claim / redeem の
+/// トランザクションを組み立て・署名して broadcast する。
 pub fn run(cli: Cli) -> Result<()> {
     let kind = cli.command.kind();
     let action = cli.command.action();
@@ -27,6 +28,9 @@ pub fn run(cli: Cli) -> Result<()> {
         fee_rate = cli.fee_rate,
         "starting"
     );
+
+    // 手数料率は待ち時間の前に検証しておく（不正値ならすぐエラー終了する）。
+    let fee_rate = spend::fee_rate_from_sat_per_vb(cli.fee_rate)?;
 
     let secp = Secp256k1::new();
 
@@ -85,7 +89,18 @@ pub fn run(cli: Cli) -> Result<()> {
         vout = deposit.vout,
         value = deposit.value,
         height = deposit.height,
-        "the deposit is ready to spend (the spend transaction is implemented in M4)"
+        "the deposit can be spent"
+    );
+
+    let spent = spend::spend(&secp, &htlc, action, deposit, &payout_address, fee_rate)?;
+    spend::log_tx(&spent.tx);
+    let txid = chain::broadcast(&client, &spent.tx)?;
+    println!("spend txid: {txid}");
+    info!(
+        txid = %txid,
+        fee = spent.fee.to_sat(),
+        vsize = spent.tx.vsize(),
+        "broadcast the spend transaction"
     );
 
     Ok(())

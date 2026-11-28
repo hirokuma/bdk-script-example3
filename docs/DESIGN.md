@@ -53,6 +53,7 @@ $ echo $?
 
 - 進捗ログは stderr（`tracing`、既定 INFO）。`RUST_LOG=debug` でトランザクション内容のダンプが出る。
 - stdout は結果のみを出す（パイプで扱いやすくするため）。
+- regtest の既定 minrelay（1 sat/vB）では `--fee-rate 0.5` の送金は拒否される（小数の受け付け自体は F9 の単体テストで担保）。
 
 ## 4. 機能要件
 
@@ -77,7 +78,7 @@ $ echo $?
 - 定数: `CLTV_DELTA=16` / `MONITOR_DELTA=32` / `POLL_INTERVAL=1s` / `STOP_GAP=20` / `BATCH_SIZE=10` / `FEE_RATE_SAT_PER_VB=1.0`
 - エラー時の挙動: 非0で終了し、原因を stderr に出す（監視タイムアウトは exit 1）
 - 監視の優先順位: 確定済みの入金 → deadline 超過 → 入金待ち（入金が確定していれば deadline を過ぎても送金する）
-- ログ: stderr に出力（既定 INFO、`RUST_LOG` でレベル変更）。stdout は結果のみ
+- ログ: stderr に出力（既定 INFO、`RUST_LOG` でレベル変更）。stdout は結果のみ。TTY 以外へは ANSI 色を付けない
 - 秘密情報: 秘密鍵・シードはテスト用固定値のみ。**秘密鍵はログ・エラーに出力しない**（preimage は出力する）
 
 ## 6. モジュール構成
@@ -132,8 +133,8 @@ src/
 - [x] `cargo fmt --check` が通る
 - [x] `cargo run -- --help` が2段サブコマンド（p2wsh/p2tr × claim/redeem）を表示する
 - [x] 未入金のまま deadline に達すると exit code 1 で終了する
-- [ ] `RUST_LOG=debug` で claim/redeem の TX ダンプが出る（既定では出ない）
-- [ ] regtest + Electrum で p2wsh claim / p2tr claim / p2tr redeem が手動実行で成功する
+- [x] `RUST_LOG=debug` で claim/redeem の TX ダンプが出る（既定では出ない）
+- [x] regtest + Electrum で p2wsh claim / p2tr claim / p2tr redeem が手動実行で成功する
 
 ## 11. 未決事項（Open Questions）
 
@@ -153,3 +154,4 @@ src/
 | 2026-11-28 | M0: 目的・機能要件 F1〜F10・依存クレート・テスト方針を確定 |
 | 2026-11-28 | M2: `htlc.rs`（P2WSH/P2TR の構築、NUMS internal key、control block）とスナップショットテストを追加。ログ出力を stderr に修正 |
 | 2026-11-28 | M3: 入金監視（`chain::list_deposits`、1秒ポーリング）、`app::decide()`、deadline 超過の exit 1 を追加 |
+| 2026-11-28 | M4: `spend.rs`（claim/redeem の TX 構築・BIP143/BIP341 署名・手数料計算・`log_tx`）と `chain::broadcast` を追加。regtest で4パターンの送金と着金を確認 |
