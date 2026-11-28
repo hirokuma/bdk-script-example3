@@ -21,10 +21,10 @@ regtest 上で「入金 → claim（preimage 開示）/ redeem（CLTV 満了後�
 
 ```sh
 $ cargo run -- p2wsh claim
-# stdout（結果のみ）
+# stdout（結果のみ。値は tip=101 / locktime=117 の例）
 type: p2wsh
-htlc address: bcrt1q...
-witness script: 63a820...
+htlc address: bcrt1qr33h2g3d6m92fg8skv4kadsqkaec4su9a4klsd4w4xgw4eq6wmcqkmyndk
+witness script: 6382012088a820425ed4e...c6280ac68
 locktime: 117 (tip 101 + 16), deadline: 133 (tip 101 + 32)
 payout address: bcrt1q...
 deposit: txid=<txid>, vout=0, value=100000 sat, height=102
@@ -33,12 +33,12 @@ spend txid: <txid>
 
 ```sh
 $ cargo run -- p2tr redeem --fee-rate 0.5
-# stdout（結果のみ）
+# stdout（結果のみ。値は tip=101 / locktime=117 の例）
 type: p2tr
-htlc address: bcrt1p...
+htlc address: bcrt1pk4x2zlh70mevh4sp5yt5ly7fsn0y5uv4y896hf2paxsksl0zekqqs2mvy4
 internal key: 50929b74... (NUMS: key path 無効)
-leaf A (claim): 20 20 88ac...
-leaf B (redeem): ...
+leaf A (claim): 82012088a820425ed4e...33b9cf0f83ac
+leaf B (redeem): 0175b175206add811...3c6280ac
 locktime: 117 (tip 101 + 16), deadline: 133 (tip 101 + 32)
 waiting for locktime: 117 (tip=110)
 spend txid: <txid>
@@ -125,11 +125,11 @@ src/
 
 ## 10. 受け入れ条件（Definition of Done）
 
-- [ ] `cargo build` が警告なしで通る
-- [ ] `cargo test` が全件通る
-- [ ] `cargo clippy --all-targets -- -D warnings` が通る
-- [ ] `cargo fmt --check` が通る
-- [ ] `cargo run -- --help` が2段サブコマンド（p2wsh/p2tr × claim/redeem）を表示する
+- [x] `cargo build` が警告なしで通る
+- [x] `cargo test` が全件通る
+- [x] `cargo clippy --all-targets -- -D warnings` が通る
+- [x] `cargo fmt --check` が通る
+- [x] `cargo run -- --help` が2段サブコマンド（p2wsh/p2tr × claim/redeem）を表示する
 - [ ] 未入金のまま deadline に達すると exit code 1 で終了する
 - [ ] `RUST_LOG=debug` で claim/redeem の TX ダンプが出る（既定では出ない）
 - [ ] regtest + Electrum で p2wsh claim / p2tr claim / p2tr redeem が手動実行で成功する
@@ -150,3 +150,4 @@ src/
 |------|------|
 | 2026-11-28 | 初版（雛形） |
 | 2026-11-28 | M0: 目的・機能要件 F1〜F10・依存クレート・テスト方針を確定 |
+| 2026-11-28 | M2: `htlc.rs`（P2WSH/P2TR の構築、NUMS internal key、control block）とスナップショットテストを追加。ログ出力を stderr に修正 |

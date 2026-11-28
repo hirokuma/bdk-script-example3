@@ -6,11 +6,11 @@
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `25b325b` (`m0, m1`) / ブランチ `plan` / working tree clean |
-| 未コミットの変更 | なし |
-| 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（9件）/ clippy ✅ / fmt ✅ / `--help` ✅ / Electrum 未起動時は 10秒で exit 1 ✅ |
-| 進行中タスク | なし（M1 完了、M2 未着手） |
-| 次にやること | M2（`htlc.rs`: OP_SIZE 版 P2WSH/P2TR とスナップショットテスト） |
+| 直近コミット | `cfb79b1` (`Update progress`) / ブランチ `plan` / `origin/plan` と同期 |
+| 未コミットの変更 | M2 の変更（`src/htlc.rs` 新規、`src/{app,keys,main}.rs` 更新） |
+| 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（16件: 単体13 + 結合3）/ clippy ✅ / fmt ✅ / `--help` ✅ / regtest+electrs で p2wsh・p2tr の HTLC 構築と出力を確認 ✅ |
+| 進行中タスク | なし（M2 完了、M3 未着手） |
+| 次にやること | M3（入金監視・`app::decide()`・タイムアウト exit 1） |
 
 ## マイルストーン
 
@@ -20,7 +20,7 @@
 |----|------|------|----------|
 | M0 | 仕様確定（DESIGN.md の目的・F1〜F10・依存・未決を埋める） | ✅ | DESIGN.md に未記入項目がない |
 | M1 | walking skeleton（依存追加、`--help`、tracing 初期化、wallet のアドレス表示、Electrum tip 高） | ✅ | build/test/clippy/fmt と `--help` が通る |
-| M2 | `htlc.rs`（OP_SIZE 版 P2WSH/P2TR）とスナップショットテスト | ⬜ | F1/F2/F8 のテストが通る |
+| M2 | `htlc.rs`（OP_SIZE 版 P2WSH/P2TR）とスナップショットテスト | ✅ | F1/F2/F8 のテストが通る |
 | M3 | 入金監視（1秒）・タイムアウト exit 1・`app::decide()` | ⬜ | F3/F6 のテストが通る |
 | M4 | `spend.rs`（claim/redeem 署名・witness・`log_tx`）と broadcast | ⬜ | F4/F5/F9/F10 のテストが通る |
 | M5 | 異常系・README 更新・regtest 手動検証の記録 | ⬜ | 受け入れ条件（DESIGN §10）を満たす |
@@ -44,21 +44,37 @@
 | 2026-11-28 | CLI は `p2wsh`/`p2tr` × `claim`/`redeem` の2段サブコマンド | 指定が自然に読める（Q2=A） | cli |
 | 2026-11-28 | Electrum の接続・読み書きタイムアウトを 10 秒にする（`CONNECT_TIMEOUT`） | サーバ未起動時にハングせずエラー終了させるため（実測でハングを確認） | chain |
 | 2026-11-28 | `consts.rs` に `#![allow(dead_code)]` を置く | 仕様の定数を先に明示しつつ build を警告なしに保つ。M5 で外す | consts |
+| 2026-11-28 | P2WSH は `OP_IF` 1 本、P2TR は depth 1 の 2 leaf（control block は 65 バイト） | 分岐を素直に表現でき、BIP341 の最短 control block になる | htlc |
+| 2026-11-28 | NUMS internal key は BIP341 の `50929b74...803ac0` | 離散対数が不明な既知の点で、key path を確実に封じられる | htlc |
+| 2026-11-28 | `Htlc` enum の variant は `Box<T>` で持つ | `TaprootSpendInfo` により variant 間のサイズ差が大きく `clippy::large_enum_variant` に抵触するため | htlc |
+| 2026-11-28 | ログ出力先を明示的に stderr にする（`.with_writer(std::io::stderr)`） | `tracing_subscriber::fmt()` の既定は stdout で、DESIGN §5（stdout は結果のみ）に反していた（実測で確認） | main |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- 次にやること: M2。`src/htlc.rs` を作り、P2WSH / P2TR の HTLC スクリプト・アドレス・control block を決定的に構築する（UI への組み込みは M3 以降）
-- 実装メモ（M1 で確認済みの API）
-  - P2WSH: `script::Builder` で `OP_IF / OP_SIZE <32> / OP_EQUALVERIFY / OP_SHA256 <hash> / OP_EQUALVERIFY / <recv_pk33> / OP_CHECKSIG / OP_ELSE / <locktime> / OP_CLTV / OP_DROP / <sender_pk33> / OP_CHECKSIG / OP_ENDIF`、アドレスは `Address::p2wsh(&script, Network::Regtest)`
-  - P2TR: leaf A（claim）と leaf B（redeem）を `TaprootBuilder::new().add_leaf(1, a)?.add_leaf(1, b)?` で束ね、`.finalize(&secp, NUMS_INTERNAL_KEY)?` → `output_key()` / `control_block(&leaf_hash)`、アドレスは `Address::p2tr(&secp, NUMS_INTERNAL_KEY, merkle_root, Network::Regtest)`
-  - preimage は `consts::PREIMAGE_LEN`(32) の固定値、ハッシュは SHA256（`bitcoin::hashes::sha256::Hash::hash`）
-  - CLTV の数値は `Builder::push_int(locktime as i64)`（最小エンコード）
-  - internal key は BIP341 の NUMS 点（既知の秘密鍵を持たない）を使い key path を無効化する
-- テスト: claim スクリプト / leaf A の先頭が `OP_SIZE <32> OP_EQUALVERIFY`、script hex・アドレス・output key の決定性、control block の長さ
-- 制約: 依存追加は禁止（承認済み7クレートのみ）。`spend.rs` は M4 まで作らない（M2 は純粋ロジックのみ）
+- 次にやること: M3。`chain.rs` に入金監視（`script_list_unspent` を `POLL_INTERVAL`(1秒) で）、`app.rs` に `decide()`（入金の有無 × locktime 前後 × deadline 超過）と timeout 時の exit 1 を実装する
+- M2 で確定した API と値（そのまま使える）
+  - `htlc::HtlcParams::from_test_keys(&secp, locktime)?` → `htlc::Htlc::build(kind, &secp, params)?`（`P2tr` variant は `Box<P2trHtlc>`）
+  - `Htlc::address()` / `script_pubkey()` / `params()`、`P2trHtlc::control_block(&leaf)` / `output_key()`、`htlc::NUMS_INTERNAL_KEY`、`htlc::PREIMAGE`
+  - preimage の SHA256 = `425ed4e4a36b30ea21b90e21c712c649e8214c29b7eaf68089d1039c6e55384c`（スナップショットテストにも埋め込み済み）
+  - 固定シード + locktime 117 の期待値は `src/htlc.rs` のテスト定数（P2WSH script hex / P2WSH アドレス / leaf A・B / P2TR アドレス / output key）を参照
+- ログは stderr、stdout は結果のみ（M2 で修正済み）。`RUST_LOG=debug` で `built the HTLC` と taproot の control block サイズが出る
+- regtest + electrs の起動（手動検証用。データは `target/tmp` 配下なのでリポジトリは汚れない）
+  ```sh
+  mkdir -p target/tmp/regtest
+  printf 'regtest=1\nserver=1\ntxindex=1\nfallbackfee=0.0001\nrpcuser=bdkuser\nrpcpassword=bdkpass\n[regtest]\nrpcbind=127.0.0.1\nrpcport=18443\n' > target/tmp/regtest/bitcoin.conf
+  bitcoind -datadir=$PWD/target/tmp/regtest -daemon
+  bitcoin-cli -datadir=$PWD/target/tmp/regtest createwallet w
+  bitcoin-cli -datadir=$PWD/target/tmp/regtest -generate 101
+  nohup electrs --network regtest --daemon-dir $PWD/target/tmp/regtest \
+    --daemon-rpc-addr 127.0.0.1:18443 --cookie bdkuser:bdkpass \
+    --db-dir $PWD/target/tmp/regtest/electrs --electrum-rpc-addr 127.0.0.1:50001 \
+    > target/tmp/electrs.log 2>&1 &
+  # 停止: pkill -x electrs && bitcoin-cli -datadir=$PWD/target/tmp/regtest stop
+  ```
+- 制約: 依存追加は禁止（承認済み7クレートのみ）。`spend.rs` は M4 まで作らない
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
-  > その後に M2（`src/htlc.rs` の実装とスナップショットテスト）を進めてください。
+  > その後に M3（入金監視・`app::decide()`・タイムアウト exit 1）を進めてください。
 
 ## 再開手順
 
@@ -85,4 +101,4 @@
 
 - M5: `src/consts.rs` の `#![allow(dead_code)]` を削除する（全定数が使われる状態にする）
 - M5: `README.md` を実装内容（コマンド例、`RUST_LOG` の使い方）に合わせて更新する
-- 手動検証: regtest + Electrum（`tcp://localhost:50001`）での claim / redeem は M4〜M5 で実施する
+- 手動検証: regtest + Electrum での入金 → claim / redeem は M4〜M5 で実施する（M2 で起動手順と HTLC 構築までは確認済み）

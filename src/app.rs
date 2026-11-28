@@ -7,13 +7,12 @@ use tracing::{debug, info};
 use crate::chain;
 use crate::cli::Cli;
 use crate::consts;
-use crate::keys;
+use crate::htlc::{self, Htlc};
 use crate::wallet;
 
 /// エントリポイントから呼ばれる本体。
 ///
-/// 現時点（M1）は walking skeleton で、内蔵ウォレットのアドレスと Electrum の tip 高を表示する。
-/// HTLC の構築と入金監視は M2 以降で実装する。
+/// 現時点（M2）は HTLC の構築とアドレスの表示までを行う。入金監視と署名は M3 / M4 で実装する。
 pub fn run(cli: Cli) -> Result<()> {
     let kind = cli.command.kind();
     let action = cli.command.action();
@@ -26,34 +25,56 @@ pub fn run(cli: Cli) -> Result<()> {
         "starting"
     );
 
+    let secp = Secp256k1::new();
+
     let mut wallet = wallet::create()?;
     let payout_address = wallet::next_payout_address(&mut wallet);
 
-    // HTLC 用の鍵（固定テストシード由来）。公開鍵のみを debug ログに出す。
-    let secp = Secp256k1::new();
-    let htlc_keys = keys::htlc_keys(&secp)?;
-    debug!(
-        claim = %htlc_keys.claim.x_only_public_key().0,
-        refund = %htlc_keys.refund.x_only_public_key().0,
-        "derived HTLC keys from the test seeds"
-    );
-
     let client = chain::connect(&cli.electrum_url)?;
     let tip = chain::tip_height(&client)?;
-
     let locktime = tip + consts::CLTV_DELTA;
     let deadline = tip + consts::MONITOR_DELTA;
 
+    // HTLC の鍵は固定テストシードから導出する（公開鍵のみを使う）。
+    let params = htlc::HtlcParams::from_test_keys(&secp, locktime)?;
+    let htlc = Htlc::build(kind, &secp, params)?;
+    debug!(
+        address = %htlc.address(),
+        script_pubkey = %htlc.script_pubkey(),
+        preimage_hash = %htlc.params().preimage_hash(),
+        tip,
+        locktime,
+        deadline,
+        "built the HTLC"
+    );
+    if let Htlc::P2tr(htlc) = &htlc {
+        debug!(
+            output_key = %htlc.output_key(),
+            claim_control_block_size = htlc.control_block(&htlc.claim_leaf)?.size(),
+            redeem_control_block_size = htlc.control_block(&htlc.redeem_leaf)?.size(),
+            "taproot spend info"
+        );
+    }
+
     println!("type: {}", kind.as_str());
-    println!("action: {}", action.as_str());
-    println!("payout address: {payout_address}");
-    println!("fee rate: {} sat/vB", cli.fee_rate);
-    println!("tip height: {tip}");
-    println!("locktime: {locktime} (tip {tip} + {})", consts::CLTV_DELTA);
+    println!("htlc address: {}", htlc.address());
+    match &htlc {
+        Htlc::P2wsh(htlc) => println!("witness script: {}", htlc.witness_script.to_hex_string()),
+        Htlc::P2tr(htlc) => {
+            println!(
+                "internal key: {} (NUMS: key path 無効)",
+                htlc::NUMS_INTERNAL_KEY
+            );
+            println!("leaf A (claim): {}", htlc.claim_leaf.to_hex_string());
+            println!("leaf B (redeem): {}", htlc.redeem_leaf.to_hex_string());
+        }
+    }
     println!(
-        "deadline: {deadline} (tip {tip} + {})",
+        "locktime: {locktime} (tip {tip} + {}), deadline: {deadline} (tip {tip} + {})",
+        consts::CLTV_DELTA,
         consts::MONITOR_DELTA
     );
+    println!("payout address: {payout_address}");
 
     Ok(())
 }

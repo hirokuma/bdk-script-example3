@@ -4,6 +4,7 @@
 
 use anyhow::{Context, Result};
 use bitcoin::bip32::Xpriv;
+use bitcoin::key::PublicKey;
 use bitcoin::secp256k1::{All, Keypair, Secp256k1};
 
 use crate::consts;
@@ -24,6 +25,18 @@ pub struct HtlcKeys {
     pub claim: Keypair,
     /// redeem 経路で使う送金者の鍵。
     pub refund: Keypair,
+}
+
+impl HtlcKeys {
+    /// claim 側の公開鍵（33 バイト圧縮）。
+    pub fn claim_public_key(&self) -> PublicKey {
+        PublicKey::new(self.claim.public_key())
+    }
+
+    /// redeem 側の公開鍵（33 バイト圧縮）。
+    pub fn refund_public_key(&self) -> PublicKey {
+        PublicKey::new(self.refund.public_key())
+    }
 }
 
 /// 固定シードから HTLC 用の鍵ペアを導出する。
