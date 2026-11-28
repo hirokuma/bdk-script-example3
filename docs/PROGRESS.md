@@ -6,8 +6,8 @@
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `a796609` (`m3`) / ブランチ `plan` / `origin/plan` より 1 コミット先行（未 push） |
-| 未コミットの変更 | M4 の変更（`src/spend.rs` 新規、`src/app.rs` / `src/chain.rs` / `src/main.rs`、`docs/*`） |
+| 直近コミット | `4de6803` (`m4`) / ブランチ `plan` / `origin/plan` より 1 コミット先行（未 push） |
+| 未コミットの変更 | なし（working tree clean。この「現在の状態」の更新分のみ未コミット） |
 | 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（40件: 単体37 + 結合3）/ clippy ✅ / fmt ✅ / regtest（既定ポート 18443・50001）で p2wsh claim・p2tr claim・p2wsh redeem・p2tr redeem の broadcast と着金（4件とも block 取り込みを確認）✅ / `RUST_LOG=debug` で TX ダンプ ✅（既定 INFO では出ない） |
 | 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 243）。bitcoind / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
 | 進行中タスク | なし（M4 完了、M5 未着手） |
@@ -64,7 +64,7 @@
 
 ## 引き継ぎメモ（セッション再開用）
 
-- M2 は `da4d9db`、M3 は `a796609` でコミット済み。M4 は未コミット。`origin/plan` へは未 push。作業は M5 から再開する
+- M2 は `da4d9db`、M3 は `a796609`、M4 は `4de6803` でコミット済み。`origin/plan` へは未 push。作業は M5 から再開する
 - 次にやること: M5。F7（送金先ウォレットの `full_scan` で `balance()` に反映）、異常系の確認、README 更新、`consts.rs` の `#![allow(dead_code)]` 削除
 - M4 で確定した API と値（そのまま使える）
   - `spend::fee_rate_from_sat_per_vb(f64) -> Result<FeeRate>`（0.5 → 125 sat/kWU、0・負値・NaN・無限大はエラー）
