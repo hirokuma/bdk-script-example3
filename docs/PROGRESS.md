@@ -7,10 +7,10 @@
 | 項目 | 内容 |
 |------|------|
 | 直近コミット | `da4d9db` (`m2`) / ブランチ `plan` / `origin/plan` より 1 コミット先行（未 push） |
-| 未コミットの変更 | なし（working tree clean） |
-| 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（16件: 単体13 + 結合3）/ clippy ✅ / fmt ✅ / `--help` ✅ / regtest+electrs で p2wsh・p2tr の HTLC 構築と出力を確認 ✅ |
-| 進行中タスク | なし（M2 完了、M3 未着手） |
-| 次にやること | M3（入金監視・`app::decide()`・タイムアウト exit 1） |
+| 未コミットの変更 | M3 の変更（`src/app.rs`, `src/chain.rs`, `src/main.rs`, `docs/*`） |
+| 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（27件: 単体24 + 結合3）/ clippy ✅ / fmt ✅ / regtest（既定ポート 18443・50001）で入金検知・redeem の CLTV 待ち・deadline 超過の exit 1 を確認 ✅（代替ポート 18446 でも確認済み） |
+| 進行中タスク | なし（M3 完了、M4 未着手） |
+| 次にやること | M4（`spend.rs`: claim/redeem の TX 構築・署名・broadcast） |
 
 ## マイルストーン
 
@@ -21,7 +21,7 @@
 | M0 | 仕様確定（DESIGN.md の目的・F1〜F10・依存・未決を埋める） | ✅ | DESIGN.md に未記入項目がない |
 | M1 | walking skeleton（依存追加、`--help`、tracing 初期化、wallet のアドレス表示、Electrum tip 高） | ✅ | build/test/clippy/fmt と `--help` が通る |
 | M2 | `htlc.rs`（OP_SIZE 版 P2WSH/P2TR）とスナップショットテスト | ✅ | F1/F2/F8 のテストが通る |
-| M3 | 入金監視（1秒）・タイムアウト exit 1・`app::decide()` | ⬜ | F3/F6 のテストが通る |
+| M3 | 入金監視（1秒）・タイムアウト exit 1・`app::decide()` | ✅ | F3/F6 のテストが通る |
 | M4 | `spend.rs`（claim/redeem 署名・witness・`log_tx`）と broadcast | ⬜ | F4/F5/F9/F10 のテストが通る |
 | M5 | 異常系・README 更新・regtest 手動検証の記録 | ⬜ | 受け入れ条件（DESIGN §10）を満たす |
 
@@ -48,11 +48,22 @@
 | 2026-11-28 | NUMS internal key は BIP341 の `50929b74...803ac0` | 離散対数が不明な既知の点で、key path を確実に封じられる | htlc |
 | 2026-11-28 | `Htlc` enum の variant は `Box<T>` で持つ | `TaprootSpendInfo` により variant 間のサイズ差が大きく `clippy::large_enum_variant` に抵触するため | htlc |
 | 2026-11-28 | ログ出力先を明示的に stderr にする（`.with_writer(std::io::stderr)`） | `tracing_subscriber::fmt()` の既定は stdout で、DESIGN §5（stdout は結果のみ）に反していた（実測で確認） | main |
+| 2026-11-28 | `decide()` の優先順位は「確定済み入金」→「deadline 超過」→「入金待ち」 | 入金が確認できていれば deadline を過ぎても送金できるため、deadline で取り逃さない | app |
+| 2026-11-28 | 複数の入金がある場合は金額が最大のものを対象にする | 誤って少額の入金で送金し、手数料負けするのを避ける（学習用の単純化） | app |
+| 2026-11-28 | 入金の確定判定は `CONFIRMATIONS_REQUIRED`(1)。mempool（height=0）と tip より上の高さは 0 承認として扱う | 未承認の入金で送金するとチェーン上で失敗しうるため。将来高は electrs の異常値に対する防御 | chain |
+| 2026-11-28 | `main` は `anyhow::Result` を返さず、`error: {:#}` を出して `exit(1)` する | `Result` を返すと `Error: <Debug>` の複数行になり DESIGN §3 の出力形式と合わない | main |
+| 2026-11-28 | regtest 検証は既定ポート（RPC 18443 / Electrum 50001）を使う。占有されている場合のみ代替ポート（bitcoind は `rpcport=18446` + `listen=0`、electrs は `--monitoring-addr` / `--http-addr` を変更）に逃げる | 既定ポートで問題なく動作することを確認済み。代替手順はポート衝突時に electrs が 24224 で panic した実測に基づく | 検証手順 |
+| 2026-11-28 | 既存 datadir の再利用時は `createwallet w` が失敗するため `loadwallet w` で読み込む | `createwallet` は `load_on_startup` を既定で設定しないため、再起動後に RPC が `-18 wallet not loaded` を返した（実測） | 検証手順 |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- M2 は `da4d9db` でコミット済み（`origin/plan` へは未 push）。作業は M3 から再開する
-- 次にやること: M3。`chain.rs` に入金監視（`script_list_unspent` を `POLL_INTERVAL`(1秒) で）、`app.rs` に `decide()`（入金の有無 × locktime 前後 × deadline 超過）と timeout 時の exit 1 を実装する
+- M2 は `da4d9db`、M3 は未コミット。`origin/plan` へは未 push。作業は M4 から再開する
+- 次にやること: M4。`spend.rs` を作り、`app::monitor()` が返した `Deposit` から claim / redeem の TX を組んで署名・broadcast する（F4/F5/F9/F10）
+- M3 で確定した API と値（そのまま使える）
+  - `chain::Deposit { txid, vout, value, height }`、`Deposit::confirmations(tip)` / `is_confirmed(tip)`、`chain::list_deposits(client, script)`
+  - `app::monitor()` が「送金してよい入金」を返す。送金処理は `app::run()` の `let deposit = monitor(...)?;` の直後に差し込む
+  - `app::decide(action, tip, locktime, deadline, Option<Deposit>) -> Decision`（優先順位: 確定済み入金 > deadline 超過 > 入金待ち）
+  - 失敗時は `bail!` / `?` で返せば `main` が `error: <理由>` を stderr に出して exit 1 する
 - M2 で確定した API と値（そのまま使える）
   - `htlc::HtlcParams::from_test_keys(&secp, locktime)?` → `htlc::Htlc::build(kind, &secp, params)?`（`P2tr` variant は `Box<P2trHtlc>`）
   - `Htlc::address()` / `script_pubkey()` / `params()`、`P2trHtlc::control_block(&leaf)` / `output_key()`、`htlc::NUMS_INTERNAL_KEY`、`htlc::PREIMAGE`
@@ -60,22 +71,27 @@
   - 固定シード + locktime 117 の期待値は `src/htlc.rs` のテスト定数（P2WSH script hex / P2WSH アドレス / leaf A・B / P2TR アドレス / output key）を参照
 - ログは stderr、stdout は結果のみ（M2 で修正済み）。`RUST_LOG=debug` で `built the HTLC` と taproot の control block サイズが出る
 - regtest + electrs の起動（手動検証用。データは `target/tmp` 配下なのでリポジトリは汚れない）
+  既定ポートで動作確認済み。既存 datadir を再利用する場合は `createwallet` ではなく `loadwallet` を使う（2回目以降）。
   ```sh
-  mkdir -p target/tmp/regtest
-  printf 'regtest=1\nserver=1\ntxindex=1\nfallbackfee=0.0001\nrpcuser=bdkuser\nrpcpassword=bdkpass\n[regtest]\nrpcbind=127.0.0.1\nrpcport=18443\n' > target/tmp/regtest/bitcoin.conf
-  bitcoind -datadir=$PWD/target/tmp/regtest -daemon
-  bitcoin-cli -datadir=$PWD/target/tmp/regtest createwallet w
-  bitcoin-cli -datadir=$PWD/target/tmp/regtest -generate 101
-  nohup electrs --network regtest --daemon-dir $PWD/target/tmp/regtest \
-    --daemon-rpc-addr 127.0.0.1:18443 --cookie bdkuser:bdkpass \
-    --db-dir $PWD/target/tmp/regtest/electrs --electrum-rpc-addr 127.0.0.1:50001 \
+  D=$PWD/target/tmp/regtest-m3
+  mkdir -p $D
+  printf 'regtest=1\nserver=1\ntxindex=1\nfallbackfee=0.0001\nrpcuser=bdkuser\nrpcpassword=bdkpass\n[regtest]\nrpcbind=127.0.0.1\nrpcallowip=127.0.0.1\nrpcport=18443\n' > $D/bitcoin.conf
+  bitcoind -datadir=$D -daemon
+  bitcoin-cli -datadir=$D createwallet w || bitcoin-cli -datadir=$D loadwallet w
+  bitcoin-cli -datadir=$D -generate 101          # 初回のみ
+  nohup electrs --network regtest --daemon-dir $D --daemon-rpc-addr 127.0.0.1:18443 \
+    --cookie bdkuser:bdkpass --db-dir $D/electrs --electrum-rpc-addr 127.0.0.1:50001 \
     > target/tmp/electrs.log 2>&1 &
-  # 停止: pkill -x electrs && bitcoin-cli -datadir=$PWD/target/tmp/regtest stop
+  # 入金: bitcoin-cli -datadir=$D -rpcwallet=w sendtoaddress <htlc address> 0.001
+  #       bitcoin-cli -datadir=$D -generate 1
+  # 停止: bitcoin-cli -datadir=$D stop; electrs は pid を確認して kill
   ```
-- 制約: 依存追加は禁止（承認済み7クレートのみ）。`spend.rs` は M4 まで作らない
+  ポートが他プロセスに占有されている場合のみ代替: bitcoind は `rpcport=18446` + `listen=0`、electrs は
+  `--monitoring-addr 127.0.0.1:24226 --http-addr 127.0.0.1:3012`（既定の 24224 が埋まっていると panic する）
+- 制約: 依存追加は禁止（承認済み7クレートのみ）。`spend.rs` は M4 で作る
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
-  > その後に M3（入金監視・`app::decide()`・タイムアウト exit 1）を進めてください。
+  > その後に M4（`spend.rs`: claim/redeem の TX 構築・署名・broadcast）を進めてください。
 
 ## 再開手順
 
@@ -102,4 +118,5 @@
 
 - M5: `src/consts.rs` の `#![allow(dead_code)]` を削除する（全定数が使われる状態にする）
 - M5: `README.md` を実装内容（コマンド例、`RUST_LOG` の使い方）に合わせて更新する
-- 手動検証: regtest + Electrum での入金 → claim / redeem は M4〜M5 で実施する（M2 で起動手順と HTLC 構築までは確認済み）
+- 手動検証: 入金検知（F3）・deadline 超過の exit 1（F6）・redeem の CLTV 待ちは M3 で確認済み。送金（F4/F5）と `full_scan`（F7）は M4〜M5 で確認する
+- M4: `consts::WU_PER_VB` / `VB_PER_KWU` / `STOP_GAP` / `BATCH_SIZE` は未使用のまま（M4 の手数料計算・full_scan で使う）

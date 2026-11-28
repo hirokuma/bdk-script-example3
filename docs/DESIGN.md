@@ -76,6 +76,7 @@ $ echo $?
 - ネットワーク: regtest のみ。Electrum `tcp://localhost:50001`（`--electrum-url` で変更可）
 - 定数: `CLTV_DELTA=16` / `MONITOR_DELTA=32` / `POLL_INTERVAL=1s` / `STOP_GAP=20` / `BATCH_SIZE=10` / `FEE_RATE_SAT_PER_VB=1.0`
 - エラー時の挙動: 非0で終了し、原因を stderr に出す（監視タイムアウトは exit 1）
+- 監視の優先順位: 確定済みの入金 → deadline 超過 → 入金待ち（入金が確定していれば deadline を過ぎても送金する）
 - ログ: stderr に出力（既定 INFO、`RUST_LOG` でレベル変更）。stdout は結果のみ
 - 秘密情報: 秘密鍵・シードはテスト用固定値のみ。**秘密鍵はログ・エラーに出力しない**（preimage は出力する）
 
@@ -130,7 +131,7 @@ src/
 - [x] `cargo clippy --all-targets -- -D warnings` が通る
 - [x] `cargo fmt --check` が通る
 - [x] `cargo run -- --help` が2段サブコマンド（p2wsh/p2tr × claim/redeem）を表示する
-- [ ] 未入金のまま deadline に達すると exit code 1 で終了する
+- [x] 未入金のまま deadline に達すると exit code 1 で終了する
 - [ ] `RUST_LOG=debug` で claim/redeem の TX ダンプが出る（既定では出ない）
 - [ ] regtest + Electrum で p2wsh claim / p2tr claim / p2tr redeem が手動実行で成功する
 
@@ -151,3 +152,4 @@ src/
 | 2026-11-28 | 初版（雛形） |
 | 2026-11-28 | M0: 目的・機能要件 F1〜F10・依存クレート・テスト方針を確定 |
 | 2026-11-28 | M2: `htlc.rs`（P2WSH/P2TR の構築、NUMS internal key、control block）とスナップショットテストを追加。ログ出力を stderr に修正 |
+| 2026-11-28 | M3: 入金監視（`chain::list_deposits`、1秒ポーリング）、`app::decide()`、deadline 超過の exit 1 を追加 |

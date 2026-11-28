@@ -13,9 +13,14 @@ use tracing_subscriber::filter::LevelFilter;
 
 use crate::cli::Cli;
 
-fn main() -> anyhow::Result<()> {
+fn main() {
     init_tracing();
-    app::run(Cli::parse())
+    if let Err(error) = app::run(Cli::parse()) {
+        // DESIGN §3 の出力形式（`error: <理由>`）に合わせて 1 行で出す。
+        // `Result` を main から返すと `Error: <Debug>` 形式になり、原因が複数行に分かれる。
+        eprintln!("error: {error:#}");
+        std::process::exit(1);
+    }
 }
 
 /// `RUST_LOG` が指定されていればそのレベル、無ければ INFO でログを初期化する。
