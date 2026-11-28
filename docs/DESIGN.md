@@ -5,52 +5,109 @@
 
 ## 1. 目的
 
-（TODO: 誰の・どんな課題を・どう解決するか。1〜3行）
+Bitcoin の HTLC（Hash Time-Locked Contract）を **P2WSH** と **P2TR（tapscript）** の2方式で組み立て、
+regtest 上で「入金 → claim（preimage 開示）/ redeem（CLTV 満了後）」を実行する学習用 CLI。
+タイムロックと監視の挙動を、bdk_wallet 製の内蔵ウォレットと Electrum バックエンドを通して観察する。
 
 ## 2. スコープ外
 
-- mainnet の鍵管理
+- mainnet / testnet / signet（**regtest のみ**）
 - GUI
-- DB 永続化
-
-（TODO: 必要に応じて追加）
+- DB 永続化（内蔵ウォレットは in-memory。必要になったら `create_wallet(&mut persister)` に差し替える）
+- 入金（HTLC アドレスへの送金）の自動化。利用者が手動で行う
+- 二重実行の排他制御（同時起動はしない前提）
 
 ## 3. 利用シナリオと入出力例
 
 ```sh
-$ cargo run -- <subcommand> <args>
-<期待する出力>
+$ cargo run -- p2wsh claim
+# stdout（結果のみ）
+type: p2wsh
+htlc address: bcrt1q...
+witness script: 63a820...
+locktime: 117 (tip 101 + 16), deadline: 133 (tip 101 + 32)
+payout address: bcrt1q...
+deposit: txid=<txid>, vout=0, value=100000 sat, height=102
+spend txid: <txid>
 ```
 
-（TODO: 主要なシナリオを2〜3個）
+```sh
+$ cargo run -- p2tr redeem --fee-rate 0.5
+# stdout（結果のみ）
+type: p2tr
+htlc address: bcrt1p...
+internal key: 50929b74... (NUMS: key path 無効)
+leaf A (claim): 20 20 88ac...
+leaf B (redeem): ...
+locktime: 117 (tip 101 + 16), deadline: 133 (tip 101 + 32)
+waiting for locktime: 117 (tip=110)
+spend txid: <txid>
+```
+
+```sh
+$ cargo run -- p2wsh claim   # 入金が無いまま deadline に到達
+error: monitoring timed out at height 133
+$ echo $?
+1
+```
+
+- 進捗ログは stderr（`tracing`、既定 INFO）。`RUST_LOG=debug` でトランザクション内容のダンプが出る。
+- stdout は結果のみを出す（パイプで扱いやすくするため）。
 
 ## 4. 機能要件
 
 | ID | 要件 | 優先度 | 受け入れ条件 |
 |----|------|--------|--------------|
-| F1 | TODO | Must | TODO |
-| F2 | TODO | Should | TODO |
+| F1 | P2WSH の HTLC を構築してアドレスを出力 | Must | 同一パラメータで同一 script hex / アドレスになる（単体テスト） |
+| F2 | P2TR の HTLC を 2 leaf で構築してアドレスを出力（key path は NUMS で無効） | Must | output key / control block が決定的（単体テスト） |
+| F3 | HTLC アドレスへの入金を `POLL_INTERVAL`(1秒) で監視 | Must | `script_list_unspent` で検出し txid / vout / value / height を出力 |
+| F4 | claim: preimage を開示し受取鍵で署名して broadcast | Must | claim 経路の witness が組まれ txid を出力して exit 0 |
+| F5 | redeem: CLTV（実行時 tip + 16）満了後に送金側鍵で署名して broadcast | Must | `nLockTime = locktime`、`sequence = 0xFFFFFFFE`、tip >= locktime で送出 |
+| F6 | tip が start + 32 に達したら監視を止めてエラー終了 | Must | stderr に理由を出し **exit code 1** |
+| F7 | 送金先は内蔵ウォレットのアドレス。事後に full_scan で着金確認 | Should | `STOP_GAP=20` / `BATCH_SIZE=10` で同期し `balance()` に反映 |
+| F8 | preimage は 32 バイト固定。claim 経路が `OP_SIZE` で長さを検証 | Must | claim スクリプト / leaf A の先頭に `OP_SIZE <32> OP_EQUALVERIFY`（単体テスト） |
+| F9 | 手数料率は小数 sat/vB を受け付ける | Must | `0.5` → 125 sat/kWU、0・負値・NaN はエラー（単体テスト） |
+| F10 | tracing を仕込み、TX 内容を `debug!()` で出力できる | Should | 既定 INFO では出ず、`RUST_LOG=debug` で TX ダンプが出る |
 
 ## 5. 非機能要件
 
 - 対応 OS: Linux
 - 実行時間 / メモリ: 制約なし（明記が必要になったら追記）
-- エラー時の挙動: 非0で終了し、原因を stderr に出す
+- ネットワーク: regtest のみ。Electrum `tcp://localhost:50001`（`--electrum-url` で変更可）
+- 定数: `CLTV_DELTA=16` / `MONITOR_DELTA=32` / `POLL_INTERVAL=1s` / `STOP_GAP=20` / `BATCH_SIZE=10` / `FEE_RATE_SAT_PER_VB=1.0`
+- エラー時の挙動: 非0で終了し、原因を stderr に出す（監視タイムアウトは exit 1）
+- ログ: stderr に出力（既定 INFO、`RUST_LOG` でレベル変更）。stdout は結果のみ
+- 秘密情報: 秘密鍵・シードはテスト用固定値のみ。**秘密鍵はログ・エラーに出力しない**（preimage は出力する）
 
-## 6. モジュール構成（案）
+## 6. モジュール構成
 
 ```text
 src/
-├── main.rs      # 引数解析・ディスパッチのみ
-├── cli.rs       # サブコマンド定義
-└── <domain>.rs  # ロジック（TODO: 決定）
+├── main.rs       # エントリポイント。tracing 初期化と App::run の呼び出しのみ
+├── cli.rs        # clap: <p2wsh|p2tr> <claim|redeem> と --electrum-url / --fee-rate
+├── consts.rs     # 定数（CLTV_DELTA, MONITOR_DELTA, POLL_INTERVAL, STOP_GAP, BATCH_SIZE, ...）
+├── keys.rs       # 固定テストシードから HTLC 用2鍵と内蔵ウォレット descriptor を導出
+├── htlc.rs       # HTLC スクリプト構築（P2WSH / P2TR）とアドレス・control block
+├── spend.rs      # claim/redeem の TX 構築・署名・witness 組立・手数料計算・log_tx
+├── chain.rs      # Electrum 接続、tip 高取得、入金監視、broadcast
+├── wallet.rs     # bdk_wallet(in-memory)、reveal_next_address、full_scan、balance
+└── app.rs        # 状態遷移（待機・判定）とオーケストレーション
 ```
 
-## 7. 依存クレート（候補）
+## 7. 依存クレート（承認済み）
 
-| クレート | 用途 | 状態 |
-|----------|------|------|
-| TODO | TODO | 未承認 |
+| クレート | バージョン | 用途 |
+|----------|------------|------|
+| `bitcoin` | 0.32.8 | スクリプト・TX・taproot・署名（`bdk_wallet` と同一系統） |
+| `bdk_wallet` | 3.2.1 | 内蔵ウォレット（descriptor / アドレス / 同期 / 残高） |
+| `bdk_electrum` | 0.24.1（default-features = false） | Electrum バックエンド（`full_scan` / `transaction_broadcast`）と `electrum_client` の re-export |
+| `clap` | 4（derive） | サブコマンド解析 |
+| `anyhow` | =1.0.105 | エラー伝播（AGENTS.md の方針） |
+| `tracing` | 0.1.44 | ログマクロ |
+| `tracing-subscriber` | 0.3.23（既定 features） | stderr への出力（`env-filter` は使わない） |
+
+- `electrum-client` は直接依存にしない（`bdk_electrum::electrum_client` を使う）
+- `sha2` / `hex` / `rand` / `secp256k1` は追加しない（`bitcoin` crate の再エクスポートを使う）
 
 ## 8. エラー処理方針
 
@@ -60,27 +117,36 @@ src/
 ## 9. テスト方針
 
 - 純粋ロジック: 単体テスト（境界値・異常系を含む）
-- CLI: `tests/` に結合テスト（プロセスの終了コードと stdout/stderr を検証）
-- 外部依存（ネットワーク等）はテストでは使わない／モックする
+  - `htlc`: script hex / アドレス / output key / control block のスナップショット、`OP_SIZE <32>` の存在、CLTV の最小エンコード
+  - `spend`: sighash の決定性、witness の要素順、`estimate_vsize()` >= 実 vsize、手数料の端数計算と不正値の拒否
+  - `app`: `decide()` の状態遷移（入金前/後、locktime 前/後、deadline 超過）
+- CLI: `tests/` に結合テスト（`--help`、不正引数で非0終了）。ネットワークには接続しない
+- 外部依存（Electrum 等）はテストでは使わない。regtest での確認は手動手順として `PROGRESS.md` に記録する
 
 ## 10. 受け入れ条件（Definition of Done）
 
 - [ ] `cargo build` が警告なしで通る
 - [ ] `cargo test` が全件通る
 - [ ] `cargo clippy --all-targets -- -D warnings` が通る
-- [ ] `cargo run -- --help` が usage を表示する
-- [ ] F1 のシナリオが手動実行で期待通り動く
+- [ ] `cargo fmt --check` が通る
+- [ ] `cargo run -- --help` が2段サブコマンド（p2wsh/p2tr × claim/redeem）を表示する
+- [ ] 未入金のまま deadline に達すると exit code 1 で終了する
+- [ ] `RUST_LOG=debug` で claim/redeem の TX ダンプが出る（既定では出ない）
+- [ ] regtest + Electrum で p2wsh claim / p2tr claim / p2tr redeem が手動実行で成功する
 
 ## 11. 未決事項（Open Questions）
 
 | # | 質問 | 状態 |
 |---|------|------|
-| Q1 | 何を作るか | 未決 |
-| Q2 | CLI のサブコマンド構成 | 未決 |
-| Q3 | 外部クレートの利用可否 | 未決 |
+| Q1 | 何を作るか | 解決: P2WSH/P2TR の HTLC を regtest で claim/redeem する CLI |
+| Q2 | CLI のサブコマンド構成 | 解決: `p2wsh`/`p2tr` × `claim`/`redeem` の2段サブコマンド |
+| Q3 | 外部クレートの利用可否 | 解決: §7 の7クレートを承認 |
+
+残: なし（実装中に新たな未決が生じたらここに追加する）
 
 ## 12. 変更履歴
 
 | 日付 | 内容 |
 |------|------|
 | 2026-11-28 | 初版（雛形） |
+| 2026-11-28 | M0: 目的・機能要件 F1〜F10・依存クレート・テスト方針を確定 |
