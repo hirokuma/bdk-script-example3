@@ -6,9 +6,10 @@
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `da4d9db` (`m2`) / ブランチ `plan` / `origin/plan` より 1 コミット先行（未 push） |
-| 未コミットの変更 | M3 の変更（`src/app.rs`, `src/chain.rs`, `src/main.rs`, `docs/*`） |
+| 直近コミット | `a796609` (`m3`) / ブランチ `plan` / `origin/plan` より 1 コミット先行（未 push） |
+| 未コミットの変更 | なし（working tree clean） |
 | 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（27件: 単体24 + 結合3）/ clippy ✅ / fmt ✅ / regtest（既定ポート 18443・50001）で入金検知・redeem の CLTV 待ち・deadline 超過の exit 1 を確認 ✅（代替ポート 18446 でも確認済み） |
+| 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 203）。bitcoind / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
 | 進行中タスク | なし（M3 完了、M4 未着手） |
 | 次にやること | M4（`spend.rs`: claim/redeem の TX 構築・署名・broadcast） |
 
@@ -57,7 +58,7 @@
 
 ## 引き継ぎメモ（セッション再開用）
 
-- M2 は `da4d9db`、M3 は未コミット。`origin/plan` へは未 push。作業は M4 から再開する
+- M2 は `da4d9db`、M3 は `a796609` でコミット済み。`origin/plan` へは未 push。作業は M4 から再開する
 - 次にやること: M4。`spend.rs` を作り、`app::monitor()` が返した `Deposit` から claim / redeem の TX を組んで署名・broadcast する（F4/F5/F9/F10）
 - M3 で確定した API と値（そのまま使える）
   - `chain::Deposit { txid, vout, value, height }`、`Deposit::confirmations(tip)` / `is_confirmed(tip)`、`chain::list_deposits(client, script)`
