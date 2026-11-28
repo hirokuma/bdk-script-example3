@@ -57,7 +57,7 @@
 | 2026-11-28 | 既存 datadir の再利用時は `createwallet w` が失敗するため `loadwallet w` で読み込む | `createwallet` は `load_on_startup` を既定で設定しないため、再起動後に RPC が `-18 wallet not loaded` を返した（実測） | 検証手順 |
 | 2026-11-28 | P2WSH の witness は claim `[sig, preimage, <01>, script]` / redeem `[sig, <空>, script]` | `OP_IF` がスタック先頭を消費するため、claim は preimage の下に真値、redeem は空を積む必要がある（regtest で確認済み） | spend |
 | 2026-11-28 | claim は `nLockTime=0` / `sequence=0xFFFFFFFF`、redeem は `nLockTime=locktime` / `sequence=0xFFFFFFFE` | claim に CLTV は不要。redeem は CLTV を有効にしつつ RBF を無効にする（F5） | spend |
-| 2026-11-28 | BIP341 の `codesep_pos` は `0xFFFFFFFF` を渡す（`OP_CODESEPARATOR` を使わないため） | `0` を渡したら bitcoind が `Invalid Schnorr signature` を返した（regtest で実測）。修正後に broadcast 成功 | spend |
+| 2026-11-28 | BIP342 の `codesep_pos` は `0xFFFFFFFF` を渡す（`OP_CODESEPARATOR` / `OP_SUCCESS` を使わないため） | tapscript の signature message extension（`tapleaf_hash` / `key_version` / `codesep_pos`）は BIP342 の規定。`0` を渡したら bitcoind が `Invalid Schnorr signature` を返した（regtest で実測）。修正後に broadcast 成功 | spend |
 | 2026-11-28 | 手数料は「署名を最大長（ECDSA 73 / schnorr 64 バイト）で見積もった重量 × 手数料率（切り上げ）」 | 実署名はこれより短いため、実行レートが要求レートを下回らない（単体テストで担保） | spend |
 | 2026-11-28 | `--fee-rate` の検証は `app::run` の冒頭で行う | 監視で長時間待った後に引数エラーが判明するのを避ける | app |
 | 2026-11-28 | ログの ANSI 色は stderr が端末のときだけ有効にする | ファイルへリダイレクトするとエスケープが混じり、`grep` で TX ダンプを探せなかった（実測） | main |

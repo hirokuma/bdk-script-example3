@@ -154,4 +154,4 @@ src/
 | 2026-11-28 | M0: 目的・機能要件 F1〜F10・依存クレート・テスト方針を確定 |
 | 2026-11-28 | M2: `htlc.rs`（P2WSH/P2TR の構築、NUMS internal key、control block）とスナップショットテストを追加。ログ出力を stderr に修正 |
 | 2026-11-28 | M3: 入金監視（`chain::list_deposits`、1秒ポーリング）、`app::decide()`、deadline 超過の exit 1 を追加 |
-| 2026-11-28 | M4: `spend.rs`（claim/redeem の TX 構築・BIP143/BIP341 署名・手数料計算・`log_tx`）と `chain::broadcast` を追加。regtest で4パターンの送金と着金を確認 |
+| 2026-11-28 | M4: `spend.rs`（claim/redeem の TX 構築・署名（P2WSH は BIP143、P2TR は BIP341 + BIP342 の tapscript 拡張）・手数料計算・`log_tx`）と `chain::broadcast` を追加。regtest で4パターンの送金と着金を確認 |

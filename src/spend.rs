@@ -243,7 +243,11 @@ fn sign_p2wsh(
     Ok(())
 }
 
-/// P2TR の witness を組んで署名する（BIP341、`SIGHASH_DEFAULT`）。
+/// P2TR の witness を組んで署名する。
+///
+/// script path の署名対象は BIP341 の共通部分に **BIP342（tapscript）の拡張**
+/// （`tapleaf_hash` / `key_version` / `codesep_pos`）を加えたメッセージで、
+/// sighash type は `SIGHASH_DEFAULT`（署名は 64 バイト）にする。
 fn sign_p2tr(
     secp: &Secp256k1<All>,
     tx: &mut Transaction,
@@ -268,12 +272,13 @@ fn sign_p2tr(
             0,
             &Prevouts::All(&prevouts),
             None,
-            // 第 2 要素は `codesep_pos`（BIP342）。スクリプトに `OP_CODESEPARATOR` が
-            // 無いので `0xFFFFFFFF` を渡す（0 を渡すと sighash が変わり署名が無効になる）。
+            // rust-bitcoin の第 2 要素は `codesep_pos`（BIP342 の signature message extension）。
+            // スクリプトに `OP_CODESEPARATOR` / `OP_SUCCESS` が無いので `0xFFFFFFFF` を渡す
+            // （0 を渡すと sighash が変わり署名が無効になる。regtest で実測）。
             Some((leaf_hash, u32::MAX)),
             TapSighashType::Default,
         )
-        .map_err(|error| anyhow!("failed to compute the BIP341 sighash: {error}"))?;
+        .map_err(|error| anyhow!("failed to compute the BIP341/342 sighash: {error}"))?;
     let signature =
         secp.sign_schnorr_no_aux_rand(&Message::from_digest(sighash.to_byte_array()), &keypair);
     let control_block = htlc.control_block(leaf)?;
