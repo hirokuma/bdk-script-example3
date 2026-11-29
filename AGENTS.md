@@ -4,12 +4,15 @@ Rust (edition 2024) の単一バイナリクレート `bdk-script-example3`。
 このファイルは Cline 以外のエージェント（Codex / Cursor / Gemini CLI 等）も読む前提で書く。
 
 ## プロジェクト概要
-- 目的: **未定（TODO: 1〜3行で記入）**
-- 入力 / 出力: **未定（TODO: CLI の usage 例と出力例を記入）**
+- 目的: Bitcoin の HTLC を **P2WSH** と **P2TR（tapscript）** の2方式で組み立て、regtest 上で
+  「入金 → claim（preimage 開示）/ redeem（CLTV 満了後）」を実行して観察する学習用 CLI。
+- 入力 / 出力: `cargo run -- p2wsh claim`（`p2tr` / `claim` / `redeem` の組み合わせ、`--fee-rate <sat/vB>`、`--electrum-url <URL>`）。
+  stdout は結果のみ（例: `spend txid: <txid>` と `wallet balance: 99857 sat (confirmed 0, pending 99857)`）、
+  ログとエラーは stderr（エラー時は `error: <理由>` で exit 1）。詳細は `docs/DESIGN.md` §3。
 - スコープ外: mainnet の鍵管理、GUI、DB 永続化（必要になったら提案すること）
+- 実装状況: M0〜M5 完了（`docs/PROGRESS.md` の「現在の状態」を参照）
 
-> 目的が未記入の間は機能実装に着手しないこと。
-> まず `docs/DESIGN.md` の「目的」「機能要件」「受け入れ条件」を埋めて承認を得る。
+> 仕様の正は `docs/DESIGN.md`（目的・機能要件 F1〜F10・受け入れ条件）。仕様変更は DESIGN と PROGRESS に先に書く。
 
 ## コマンド（作業完了前に必ず実行し、結果を報告する）
 - ビルド: `cargo build`
@@ -25,7 +28,7 @@ build / test / clippy が通らない状態で「完了」と報告しないこ�
 ## 構成
 - `src/main.rs` … エントリポイントのみ。ロジックを書かない
 - `src/cli.rs` … 引数・サブコマンド定義
-- `src/<domain>.rs` … ドメインロジック
+- `src/<domain>.rs` … ドメインロジック（`htlc` / `spend` / `chain` / `wallet` / `app` / `keys` / `consts`）
 - 単体テストは各モジュール内 `#[cfg(test)] mod tests`、結合テストは `tests/`
 - `docs/DESIGN.md` … 設計（実装前に必ず読む）
 - `docs/PROGRESS.md` … マイルストーン進捗と決定事項ログ
@@ -39,7 +42,9 @@ build / test / clippy が通らない状態で「完了」と報告しないこ�
 
 ## 依存クレート
 - `Cargo.toml` を変更する前に、クレート名・バージョン・用途・代替案を提示して承認を得る
-- 現在の依存: なし
+- 現在の依存（7 クレート）: `bitcoin` 0.32 / `bdk_wallet` 3.2 / `bdk_electrum` 0.24（Electrum バックエンド）/
+  `clap` 4 / `anyhow` 1.0 / `tracing` 0.1 / `tracing-subscriber` 0.3
+- `electrum-client` は直接依存にせず `bdk_electrum::electrum_client` を使う。`sha2` / `hex` / `rand` は追加しない
 
 ## 進め方
 1. 実装前に、モジュール構成・データフロー・テスト方針を提示する

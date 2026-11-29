@@ -6,8 +6,8 @@
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `51630c5` (`fix`) / ブランチ `plan` / `origin/plan` と同一（M5 は未コミット） |
-| 未コミットの変更 | M5 の変更（`src/wallet.rs` / `src/app.rs` / `src/consts.rs` / `tests/cli.rs` / `README.md` / `docs/*`） |
+| 直近コミット | `a9821fa` (`m5`) / ブランチ `develop` / `origin/develop` と同一 |
+| 未コミットの変更 | `AGENTS.md` のみ（「目的・入出力・依存」の古い記述を実態に更新） |
 | 直近の検証 | 2026-11-29 実行: build ✅（警告0）/ test ✅（45件: 単体38 + 結合7）/ clippy ✅ / fmt ✅ / regtest で F7（着金が `wallet balance:` に attempt=1 で反映）✅ / 異常系（`--fee-rate 0.05` は `min relay fee not met` で exit 1、`0.5` は受理）✅ |
 | 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 246）。bitcoind v31.1.0 / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
 | 進行中タスク | なし（M5 完了） |
@@ -70,7 +70,7 @@
 
 ## 引き継ぎメモ（セッション再開用）
 
-- M2 `da4d9db` / M3 `a796609` / M4 `4de6803` / BIP342 の記述修正 `51630c5` までコミット済み（`origin/plan` と同期）。M5 は未コミット
+- M2 `da4d9db` / M3 `a796609` / M4 `4de6803` / BIP342 の記述修正 `51630c5` / M5 `a9821fa` までコミット済み（ブランチ `develop`、`origin/develop` と同期）
 - 次にやること: なし（M0〜M5 完了）。改善候補は「残課題」を参照
 - M5 で確定した API と値（そのまま使える）
   - `wallet::full_scan(&mut wallet, &client) -> Result<Balance>`（`STOP_GAP`/`BATCH_SIZE`、`fetch_prev_txouts=false`）
