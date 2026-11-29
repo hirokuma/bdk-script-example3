@@ -85,6 +85,12 @@ $ echo $?
 - 監視の優先順位: 確定済みの入金 → deadline 超過 → 入金待ち（入金が確定していれば deadline を過ぎても送金する）
 - ログ: stderr に出力（既定 INFO、`RUST_LOG` でレベル変更）。stdout は結果のみ。TTY 以外へは ANSI 色を付けない
 - 秘密情報: 秘密鍵・シードはテスト用固定値のみ。**秘密鍵はログ・エラーに出力しない**（preimage は出力する）
+- スケーラビリティ（**考慮のみ・本サンプルでは未対応**）: `full_scan` は `STOP_GAP` × keychain 数の spk 履歴を走査するため、
+  取り扱うアドレス数に比例して遅くなる。実運用では spk を自前で管理し、初回だけ `full_scan`、以降は
+  reveal 済み spk + 既知 tx を渡す `sync`（gap 探索なしの差分更新）に切り替える。
+  本サンプルは 1 実行あたり数アドレス（`STOP_GAP=20` × 2 keychain）で 1 回約 250 ms のため `full_scan` のみで足りる。
+  将来対応する場合に必要になるもの: descriptor / index の永続化（`PersistedWallet::persist`）、reveal 済み spk の管理、
+  `start_sync_with_revealed_spks()` + `client.sync()` への切り替え
 
 ## 6. モジュール構成
 
@@ -164,3 +170,4 @@ src/
 | 2026-11-28 | M4: `spend.rs`（claim/refund の TX 構築・署名（P2WSH は BIP143、P2TR は BIP341 + BIP342 の tapscript 拡張）・手数料計算・`log_tx`）と `chain::broadcast` を追加。regtest で4パターンの送金と着金を確認 |
 | 2026-11-29 | M5: `wallet::full_scan`（`STOP_GAP`/`BATCH_SIZE`）と着金確認（`wallet balance:` 出力）を追加。異常系の結合テストを4件追加し、README を実装内容に合わせて更新。`consts.rs` の `#![allow(dead_code)]` を削除 |
 | 2026-11-29 | CLTV 経路のサブコマンド名を `redeem` から `refund` に改名。P2SH の redeem script との混同を避けるため、`Action::Redeem` → `Action::Refund`、`redeem_leaf` → `refund_leaf`、`p2tr_redeem_leaf` → `p2tr_refund_leaf`、P2TR の出力ラベル `leaf B (refund)` と各ドキュメントも統一した |
+| 2026-11-29 | §5 に「スケーラビリティ（考慮のみ・未対応）」を追記。`full_scan` は `STOP_GAP` × keychain 数の spk を走査するためアドレス数に比例して遅く、実運用では spk を自前管理して `sync` に切り替える。本サンプルは数アドレス・約 250 ms のため `full_scan` のみ（実装は変更しない） |

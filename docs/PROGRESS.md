@@ -6,8 +6,8 @@
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `rename the CLTV spend path from redeem to refund`（改名コミット）/ ブランチ `fix-cmd-name` |
-| 未コミットの変更 | なし |
+| 直近コミット | `054f67c` (`Merge pull request #1 from hirokuma/fix-cmd-name`) / ブランチ `main` / `origin/main` と同一 |
+| 未コミットの変更 | `docs/DESIGN.md` と `docs/PROGRESS.md` のみ（コードは未変更: full_scan のみで sync を使わない理由と、アドレス数が増える場合の考慮を追記） |
 | 直近の検証 | 2026-11-29 実行: build ✅（警告0）/ test ✅（47件: 単体38 + 結合9）/ clippy ✅ / fmt ✅ / `p2tr refund --help` ✅ / 旧 `p2tr redeem` は `unrecognized subcommand` で exit 2 ✅。regtest の手動確認（F7 着金・minrelay 異常系）は M5 時点の記録を参照 |
 | 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 246）。bitcoind v31.1.0 / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
 | 進行中タスク | なし（M5 完了） |
@@ -67,11 +67,14 @@
 | 2026-11-29 | `consts.rs` の `#![allow(dead_code)]` を削除 | M5 で全定数が使用済みになり、警告なしでビルドできることを確認 | consts |
 | 2026-11-29 | 異常系の結合テストは「接続できないアドレス」ではなく「解釈できない URL」を使う | `tcp://127.0.0.1:1` は `CONNECT_TIMEOUT`(10 秒) まで再試行してテストが 10 秒かかった（実測）。`bogus` なら約 0.1 秒 | tests |
 | 2026-11-29 | minrelay の記述を「1 sat/vB」から「0.1 sat/vB」に修正 | bitcoind v31.1.0 の既定は 100 sat/kvB。`--fee-rate 0.5` は受理され、`0.05` が `min relay fee not met, 8 < 14` で拒否された（実測） | docs |
+| 2026-11-29 | 着金確認は `full_scan` のみで `sync` は使わない | プロセスごとに in-memory で作り直すため毎回が「初回／復元」に相当する。`sync` の要求は reveal 済み spk のみ（`stop_gap` は `usize::MAX` で gap 探索なし）＋既知 tx 前提の差分更新なので、この構造に合わない。1 回の full_scan は regtest で約 250 ms（`STOP_GAP=20`/`BATCH_SIZE=10`、2 keychain で spk 数十件） | wallet/app |
 | 2026-11-29 | CLTV 経路のサブコマンド名を `redeem` から `refund` に改名（`Action::Redeem` → `Action::Refund`、`redeem_leaf` → `refund_leaf`、`p2tr_redeem_leaf` → `p2tr_refund_leaf`、出力の `leaf B (refund)` とドキュメントも統一） | P2SH の redeem script（witness script の旧称）と紛らわしい。既に `keys.refund` / `refund_pubkey` を使っているため語彙を揃えられる | cli/spend/htlc/app/tests/docs |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- M2 `da4d9db` / M3 `a796609` / M4 `4de6803` / BIP342 の記述修正 `51630c5` / M5 `a9821fa` までコミット済み（ブランチ `develop`、`origin/develop` と同期）
+- M2 `da4d9db` / M3 `a796609` / M4 `4de6803` / BIP342 の記述修正 `51630c5` / M5 `a9821fa`。
+  その後に `fix-cmd-name` で redeem → refund 改名（`b798779`）、PR #1 として `main` にマージ（`054f67c`）。
+  現在のブランチは `main` で `origin/main` と同期
 - 次にやること: なし（M0〜M5 完了）。改善候補は「残課題」を参照
 - M5 で確定した API と値（そのまま使える）
   - `wallet::full_scan(&mut wallet, &client) -> Result<Balance>`（`STOP_GAP`/`BATCH_SIZE`、`fetch_prev_txouts=false`）
@@ -79,6 +82,8 @@
   - `consts::PAYOUT_SCAN_ATTEMPTS = 10`
   - `app::run` の流れ: … → `broadcast()` → `wait_for_payout()`（full scan を最大 10 回）→ stdout に `wallet balance: <total> sat (confirmed <n>, pending <n>)`
   - 実測: 着金は broadcast 後 1 回目（約 250 ms）の full scan で `pending` に反映された
+  - 初回しかない CLI なので `sync` は使わない（理由は決定事項ログ 2026-11-29 の該当行）。
+    アドレス数が増えるケースの考慮は DESIGN §5「スケーラビリティ」と「残課題」に記載（実装は未対応）
 - M4 で確定した API と値（そのまま使える）
   - `spend::fee_rate_from_sat_per_vb(f64) -> Result<FeeRate>`（0.5 → 125 sat/kWU、0・負値・NaN・無限大はエラー）
   - `spend::spend(&secp, &htlc, action, deposit, &payout, fee_rate) -> Result<Spent>`（`Spent { tx, fee }`）
@@ -149,3 +154,7 @@
 - 送金先アドレスが毎回 index 0 になる（固定 descriptor + in-memory）。避けるには descriptor の永続化が必要で、DB 永続化はスコープ外
 - `wallet balance` の内訳（着金した txid・金額・承認数）を `Wallet::transactions()` で出すと観察しやすい
 - `--fee-rate` の上限チェック（現状は下限のみ）や、minrelay を取得して事前に警告する仕組み
+- 同一実行内の着金確認の再試行を `full_scan` → `sync` に切り替える最適化（1 回目で checkpoint が入るため、2 回目以降は差分で足りる）
+- 取り扱うアドレス数が増える場合の設計（DESIGN §5「スケーラビリティ」）: `full_scan` は `STOP_GAP` 分の spk 履歴を
+  走査するためアドレス数に比例して遅くなる。実運用では spk を自前管理して `sync`（reveal 済み + 既知 tx の差分更新）に
+  切り替えるのが定石。本サンプルでは未対応（毎回 in-memory・数アドレス・約 250 ms のため不要）
