@@ -29,6 +29,7 @@ locktime: 117 (tip 101 + 16), deadline: 133 (tip 101 + 32)
 payout address: bcrt1q...
 deposit: txid=<txid>, vout=0, value=100000 sat, height=102
 spend txid: <txid>
+wallet balance: 99857 sat (confirmed 0, pending 99857)
 ```
 
 ```sh
@@ -53,7 +54,11 @@ $ echo $?
 
 - 進捗ログは stderr（`tracing`、既定 INFO）。`RUST_LOG=debug` でトランザクション内容のダンプが出る。
 - stdout は結果のみを出す（パイプで扱いやすくするため）。
-- regtest の既定 minrelay（1 sat/vB）では `--fee-rate 0.5` の送金は拒否される（小数の受け付け自体は F9 の単体テストで担保）。
+- `wallet balance` は送金後に内蔵ウォレットを full scan した残高。着金はマイニング前でも `pending` に入る。
+  内蔵ウォレットは固定 descriptor のため、過去の実行で受け取った分も `confirmed` に含まれる。
+- 手数料率の下限はサーバの minrelay に依存する（Bitcoin Core v31 の既定は 0.1 sat/vB = 100 sat/kvB）。
+  `--fee-rate 0.5` は通り、`0.05` は `min relay fee not met` で拒否されて exit 1 になる（regtest で実測）。
+  小数の受け付け自体は F9 の単体テストで担保する。
 
 ## 4. 機能要件
 
@@ -65,7 +70,7 @@ $ echo $?
 | F4 | claim: preimage を開示し受取鍵で署名して broadcast | Must | claim 経路の witness が組まれ txid を出力して exit 0 |
 | F5 | redeem: CLTV（実行時 tip + 16）満了後に送金側鍵で署名して broadcast | Must | `nLockTime = locktime`、`sequence = 0xFFFFFFFE`、tip >= locktime で送出 |
 | F6 | tip が start + 32 に達したら監視を止めてエラー終了 | Must | stderr に理由を出し **exit code 1** |
-| F7 | 送金先は内蔵ウォレットのアドレス。事後に full_scan で着金確認 | Should | `STOP_GAP=20` / `BATCH_SIZE=10` で同期し `balance()` に反映 |
+| F7 | 送金先は内蔵ウォレットのアドレス。事後に full_scan で着金確認 | Should | `STOP_GAP=20` / `BATCH_SIZE=10` で同期し、送金 TX をウォレットが認識するまで最大 `PAYOUT_SCAN_ATTEMPTS` 回再試行して `balance()` に反映 |
 | F8 | preimage は 32 バイト固定。claim 経路が `OP_SIZE` で長さを検証 | Must | claim スクリプト / leaf A の先頭に `OP_SIZE <32> OP_EQUALVERIFY`（単体テスト） |
 | F9 | 手数料率は小数 sat/vB を受け付ける | Must | `0.5` → 125 sat/kWU、0・負値・NaN はエラー（単体テスト） |
 | F10 | tracing を仕込み、TX 内容を `debug!()` で出力できる | Should | 既定 INFO では出ず、`RUST_LOG=debug` で TX ダンプが出る |
@@ -75,7 +80,7 @@ $ echo $?
 - 対応 OS: Linux
 - 実行時間 / メモリ: 制約なし（明記が必要になったら追記）
 - ネットワーク: regtest のみ。Electrum `tcp://localhost:50001`（`--electrum-url` で変更可）
-- 定数: `CLTV_DELTA=16` / `MONITOR_DELTA=32` / `POLL_INTERVAL=1s` / `STOP_GAP=20` / `BATCH_SIZE=10` / `FEE_RATE_SAT_PER_VB=1.0`
+- 定数: `CLTV_DELTA=16` / `MONITOR_DELTA=32` / `POLL_INTERVAL=1s` / `STOP_GAP=20` / `BATCH_SIZE=10` / `PAYOUT_SCAN_ATTEMPTS=10` / `FEE_RATE_SAT_PER_VB=1.0`
 - エラー時の挙動: 非0で終了し、原因を stderr に出す（監視タイムアウトは exit 1）
 - 監視の優先順位: 確定済みの入金 → deadline 超過 → 入金待ち（入金が確定していれば deadline を過ぎても送金する）
 - ログ: stderr に出力（既定 INFO、`RUST_LOG` でレベル変更）。stdout は結果のみ。TTY 以外へは ANSI 色を付けない
@@ -135,6 +140,8 @@ src/
 - [x] 未入金のまま deadline に達すると exit code 1 で終了する
 - [x] `RUST_LOG=debug` で claim/redeem の TX ダンプが出る（既定では出ない）
 - [x] regtest + Electrum で p2wsh claim / p2tr claim / p2tr redeem が手動実行で成功する
+- [x] 送金後に `full_scan` の残高（`wallet balance:`）へ着金が反映される（regtest で実測）
+- [x] 異常系（`--fee-rate 0` / `NaN` / `inf` / 数値でない値、不正な Electrum URL、minrelay 未満の手数料率）で exit 1 と `error:` 出力になる
 
 ## 11. 未決事項（Open Questions）
 
@@ -155,3 +162,4 @@ src/
 | 2026-11-28 | M2: `htlc.rs`（P2WSH/P2TR の構築、NUMS internal key、control block）とスナップショットテストを追加。ログ出力を stderr に修正 |
 | 2026-11-28 | M3: 入金監視（`chain::list_deposits`、1秒ポーリング）、`app::decide()`、deadline 超過の exit 1 を追加 |
 | 2026-11-28 | M4: `spend.rs`（claim/redeem の TX 構築・署名（P2WSH は BIP143、P2TR は BIP341 + BIP342 の tapscript 拡張）・手数料計算・`log_tx`）と `chain::broadcast` を追加。regtest で4パターンの送金と着金を確認 |
+| 2026-11-29 | M5: `wallet::full_scan`（`STOP_GAP`/`BATCH_SIZE`）と着金確認（`wallet balance:` 出力）を追加。異常系の結合テストを4件追加し、README を実装内容に合わせて更新。`consts.rs` の `#![allow(dead_code)]` を削除 |

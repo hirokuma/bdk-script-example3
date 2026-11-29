@@ -2,16 +2,16 @@
 
 > 新しいセッションを始めるときは、まずこのファイルと `docs/DESIGN.md` を読む。
 
-## 現在の状態（最終更新: 2026-11-28）
+## 現在の状態（最終更新: 2026-11-29）
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `4de6803` (`m4`) / ブランチ `plan` / `origin/plan` より 1 コミット先行（未 push） |
-| 未コミットの変更 | なし（working tree clean。この「現在の状態」の更新分のみ未コミット） |
-| 直近の検証 | 2026-11-28 実行: build ✅（警告0）/ test ✅（40件: 単体37 + 結合3）/ clippy ✅ / fmt ✅ / regtest（既定ポート 18443・50001）で p2wsh claim・p2tr claim・p2wsh redeem・p2tr redeem の broadcast と着金（4件とも block 取り込みを確認）✅ / `RUST_LOG=debug` で TX ダンプ ✅（既定 INFO では出ない） |
-| 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 243）。bitcoind / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
-| 進行中タスク | なし（M4 完了、M5 未着手） |
-| 次にやること | M5（F7 の `full_scan`、異常系の確認、README 更新、`consts.rs` の `#![allow(dead_code)]` 削除） |
+| 直近コミット | `51630c5` (`fix`) / ブランチ `plan` / `origin/plan` と同一（M5 は未コミット） |
+| 未コミットの変更 | M5 の変更（`src/wallet.rs` / `src/app.rs` / `src/consts.rs` / `tests/cli.rs` / `README.md` / `docs/*`） |
+| 直近の検証 | 2026-11-29 実行: build ✅（警告0）/ test ✅（45件: 単体38 + 結合7）/ clippy ✅ / fmt ✅ / regtest で F7（着金が `wallet balance:` に attempt=1 で反映）✅ / 異常系（`--fee-rate 0.05` は `min relay fee not met` で exit 1、`0.5` は受理）✅ |
+| 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 246）。bitcoind v31.1.0 / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
+| 進行中タスク | なし（M5 完了） |
+| 次にやること | なし（M0〜M5 完了）。改善候補は「残課題」を参照 |
 
 ## マイルストーン
 
@@ -24,7 +24,7 @@
 | M2 | `htlc.rs`（OP_SIZE 版 P2WSH/P2TR）とスナップショットテスト | ✅ | F1/F2/F8 のテストが通る |
 | M3 | 入金監視（1秒）・タイムアウト exit 1・`app::decide()` | ✅ | F3/F6 のテストが通る |
 | M4 | `spend.rs`（claim/redeem 署名・witness・`log_tx`）と broadcast | ✅ | F4/F5/F9/F10 のテストが通る |
-| M5 | 異常系・README 更新・regtest 手動検証の記録 | ⬜ | 受け入れ条件（DESIGN §10）を満たす |
+| M5 | 異常系・README 更新・regtest 手動検証の記録 | ✅ | 受け入れ条件（DESIGN §10）を満たす |
 
 ## 決定事項ログ
 
@@ -61,11 +61,23 @@
 | 2026-11-28 | 手数料は「署名を最大長（ECDSA 73 / schnorr 64 バイト）で見積もった重量 × 手数料率（切り上げ）」 | 実署名はこれより短いため、実行レートが要求レートを下回らない（単体テストで担保） | spend |
 | 2026-11-28 | `--fee-rate` の検証は `app::run` の冒頭で行う | 監視で長時間待った後に引数エラーが判明するのを避ける | app |
 | 2026-11-28 | ログの ANSI 色は stderr が端末のときだけ有効にする | ファイルへリダイレクトするとエスケープが混じり、`grep` で TX ダンプを探せなかった（実測） | main |
+| 2026-11-29 | 着金確認は残高 > 0 ではなく `wallet.get_tx(txid)` で判定する | 内蔵ウォレットは固定 descriptor で毎回 index 0 に送るため、前回までの着金が残高に残り誤検知する（regtest で `confirmed 699,180 sat` を観測） | wallet/app |
+| 2026-11-29 | 着金確認は `POLL_INTERVAL` 間隔で最大 `PAYOUT_SCAN_ATTEMPTS`(10) 回まで再試行 | electrs が mempool を索引するまで数百 ms かかる。実測では 1 回目（約 250 ms）で反映されたが、取りこぼしを避ける | app/consts |
+| 2026-11-29 | `full_scan` は `fetch_prev_txouts=false` | 手数料計算をしないので前トランザクションの出力は不要（余分な RPC を避ける） | wallet |
+| 2026-11-29 | `consts.rs` の `#![allow(dead_code)]` を削除 | M5 で全定数が使用済みになり、警告なしでビルドできることを確認 | consts |
+| 2026-11-29 | 異常系の結合テストは「接続できないアドレス」ではなく「解釈できない URL」を使う | `tcp://127.0.0.1:1` は `CONNECT_TIMEOUT`(10 秒) まで再試行してテストが 10 秒かかった（実測）。`bogus` なら約 0.1 秒 | tests |
+| 2026-11-29 | minrelay の記述を「1 sat/vB」から「0.1 sat/vB」に修正 | bitcoind v31.1.0 の既定は 100 sat/kvB。`--fee-rate 0.5` は受理され、`0.05` が `min relay fee not met, 8 < 14` で拒否された（実測） | docs |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- M2 は `da4d9db`、M3 は `a796609`、M4 は `4de6803` でコミット済み。`origin/plan` へは未 push。作業は M5 から再開する
-- 次にやること: M5。F7（送金先ウォレットの `full_scan` で `balance()` に反映）、異常系の確認、README 更新、`consts.rs` の `#![allow(dead_code)]` 削除
+- M2 `da4d9db` / M3 `a796609` / M4 `4de6803` / BIP342 の記述修正 `51630c5` までコミット済み（`origin/plan` と同期）。M5 は未コミット
+- 次にやること: なし（M0〜M5 完了）。改善候補は「残課題」を参照
+- M5 で確定した API と値（そのまま使える）
+  - `wallet::full_scan(&mut wallet, &client) -> Result<Balance>`（`STOP_GAP`/`BATCH_SIZE`、`fetch_prev_txouts=false`）
+  - `wallet::knows_tx(&wallet, txid) -> bool`（着金判定はこれを使う。残高 > 0 は前回実行分で誤検知する）
+  - `consts::PAYOUT_SCAN_ATTEMPTS = 10`
+  - `app::run` の流れ: … → `broadcast()` → `wait_for_payout()`（full scan を最大 10 回）→ stdout に `wallet balance: <total> sat (confirmed <n>, pending <n>)`
+  - 実測: 着金は broadcast 後 1 回目（約 250 ms）の full scan で `pending` に反映された
 - M4 で確定した API と値（そのまま使える）
   - `spend::fee_rate_from_sat_per_vb(f64) -> Result<FeeRate>`（0.5 → 125 sat/kWU、0・負値・NaN・無限大はエラー）
   - `spend::spend(&secp, &htlc, action, deposit, &payout, fee_rate) -> Result<Spent>`（`Spent { tx, fee }`）
@@ -102,11 +114,12 @@
   ポートが他プロセスに占有されている場合のみ代替: bitcoind は `rpcport=18446` + `listen=0`、electrs は
   `--monitoring-addr 127.0.0.1:24226 --http-addr 127.0.0.1:3012`（既定の 24224 が埋まっていると panic する）
 - 制約: 依存追加は禁止（承認済み7クレートのみ）。`spend.rs` は M4 で作成済み
-- 注意: regtest の既定 minrelay は 1 sat/vB のため、`--fee-rate 0.5` のような値は broadcast で拒否される。
-  低いレートを試す場合は bitcoind を `-minrelaytxfee=0` 付きで起動する
+- 注意: 手数料率の下限はサーバの minrelay に依存する。bitcoind v31.1.0 の既定は 0.1 sat/vB（100 sat/kvB）で、
+  `--fee-rate 0.5` は受理され、`0.05` は `min relay fee not met, 8 < 14` で拒否される（実測）。
+  さらに低いレートを試す場合は bitcoind を `-minrelaytxfee=0` 付きで起動する
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
-  > その後に M5（F7 の `full_scan`、異常系、README、`consts.rs` の `allow(dead_code)` 削除）を進めてください。
+  > その後に「残課題」から1つ選んで進めてください。
 
 ## 再開手順
 
@@ -131,7 +144,7 @@
 
 ## 残課題
 
-- M5: `src/consts.rs` の `#![allow(dead_code)]` を削除する（全定数が使われる状態にする）
-- M5: `README.md` を実装内容（コマンド例、`RUST_LOG` の使い方）に合わせて更新する
-- M5: F7（内蔵ウォレットへの着金確認）。`consts::STOP_GAP` / `BATCH_SIZE` はこの実装で使う（`WU_PER_VB` / `VB_PER_KWU` は M4 の手数料計算で使用済み）
-- 手動検証: 入金検知（F3）・deadline 超過の exit 1（F6）・redeem の CLTV 待ちは M3、送金（F4/F5）は M4 で確認済み。残りは `full_scan`（F7）
+- なし（M0〜M5 完了。受け入れ条件は DESIGN §10 を参照）。以下は任意の改善候補:
+- 送金先アドレスが毎回 index 0 になる（固定 descriptor + in-memory）。避けるには descriptor の永続化が必要で、DB 永続化はスコープ外
+- `wallet balance` の内訳（着金した txid・金額・承認数）を `Wallet::transactions()` で出すと観察しやすい
+- `--fee-rate` の上限チェック（現状は下限のみ）や、minrelay を取得して事前に警告する仕組み

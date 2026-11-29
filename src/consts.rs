@@ -1,8 +1,5 @@
 //! アプリ全体で使う定数。
 
-// 仕様で確定した定数のうち、M1 の時点では未使用のものがある（M2〜M5 で使用する）。
-#![allow(dead_code)]
-
 use std::time::Duration;
 
 use bitcoin::Network;
@@ -18,6 +15,12 @@ pub const MONITOR_DELTA: u32 = CLTV_DELTA * 2;
 
 /// 入金とブロック高のポーリング間隔。
 pub const POLL_INTERVAL: Duration = Duration::from_secs(1);
+
+/// 送金先への着金確認（full scan）の再試行回数。
+///
+/// Electrum サーバが mempool のトランザクションを索引するまで少し時間がかかるため、
+/// `POLL_INTERVAL` 間隔でこの回数まで再試行する。
+pub const PAYOUT_SCAN_ATTEMPTS: u32 = 10;
 
 /// 内蔵ウォレットの full scan で許容する未使用アドレス数。
 pub const STOP_GAP: usize = 20;

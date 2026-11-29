@@ -3,6 +3,8 @@
 use std::thread::sleep;
 
 use anyhow::{Result, anyhow, bail};
+use bdk_wallet::{Balance, Wallet};
+use bitcoin::Txid;
 use bitcoin::secp256k1::Secp256k1;
 use tracing::{debug, info, warn};
 
@@ -103,7 +105,49 @@ pub fn run(cli: Cli) -> Result<()> {
         "broadcast the spend transaction"
     );
 
+    // F7: 送金先（内蔵ウォレット）への着金を full scan で確認する。
+    let balance = wait_for_payout(&mut wallet, &client, txid)?;
+    println!(
+        "wallet balance: {} sat (confirmed {}, pending {})",
+        balance.total().to_sat(),
+        balance.confirmed.to_sat(),
+        (balance.trusted_pending + balance.untrusted_pending).to_sat()
+    );
+
     Ok(())
+}
+
+/// 送金先への着金を内蔵ウォレットの full scan で確認する。
+///
+/// Electrum サーバが mempool のトランザクションを索引するまで少し時間がかかるため、
+/// `POLL_INTERVAL` 間隔で最大 `PAYOUT_SCAN_ATTEMPTS` 回まで再試行する。
+/// 未承認でも `balance()` の pending に反映されるので、マイニングは待たない。
+fn wait_for_payout(wallet: &mut Wallet, client: &ElectrumClient, txid: Txid) -> Result<Balance> {
+    for attempt in 1..=consts::PAYOUT_SCAN_ATTEMPTS {
+        let balance = wallet::full_scan(wallet, client)?;
+        if wallet::knows_tx(wallet, txid) {
+            info!(
+                attempt,
+                txid = %txid,
+                balance = %balance,
+                "the payout is visible to the internal wallet"
+            );
+            return Ok(balance);
+        }
+        debug!(
+            attempt,
+            txid = %txid,
+            "the internal wallet does not know the spend transaction yet"
+        );
+        if attempt < consts::PAYOUT_SCAN_ATTEMPTS {
+            sleep(consts::POLL_INTERVAL);
+        }
+    }
+
+    bail!(
+        "the payout transaction {txid} did not show up in the internal wallet after {} full scans",
+        consts::PAYOUT_SCAN_ATTEMPTS
+    )
 }
 
 /// 監視ループの判定結果。
