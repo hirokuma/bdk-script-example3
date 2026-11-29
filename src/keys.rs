@@ -12,7 +12,7 @@ use crate::consts;
 /// claim 側（受け取る人）の鍵を導出するためのテスト用シード。
 const CLAIM_SEED: [u8; 32] = [0x11; 32];
 
-/// redeem 側（送金した人）の鍵を導出するためのテスト用シード。
+/// refund 側（送金した人）の鍵を導出するためのテスト用シード。
 const REFUND_SEED: [u8; 32] = [0x22; 32];
 
 /// 内蔵ウォレットの descriptor を作るためのテスト用シード。
@@ -23,7 +23,7 @@ const WALLET_SEED: [u8; 32] = [0x33; 32];
 pub struct HtlcKeys {
     /// claim 経路で使う受け取り手の鍵。
     pub claim: Keypair,
-    /// redeem 経路で使う送金者の鍵。
+    /// refund 経路で使う送金者の鍵。
     pub refund: Keypair,
 }
 
@@ -33,7 +33,7 @@ impl HtlcKeys {
         PublicKey::new(self.claim.public_key())
     }
 
-    /// redeem 側の公開鍵（33 バイト圧縮）。
+    /// refund 側の公開鍵（33 バイト圧縮）。
     pub fn refund_public_key(&self) -> PublicKey {
         PublicKey::new(self.refund.public_key())
     }

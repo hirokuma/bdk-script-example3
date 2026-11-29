@@ -5,8 +5,8 @@ Rust (edition 2024) の単一バイナリクレート `bdk-script-example3`。
 
 ## プロジェクト概要
 - 目的: Bitcoin の HTLC を **P2WSH** と **P2TR（tapscript）** の2方式で組み立て、regtest 上で
-  「入金 → claim（preimage 開示）/ redeem（CLTV 満了後）」を実行して観察する学習用 CLI。
-- 入力 / 出力: `cargo run -- p2wsh claim`（`p2tr` / `claim` / `redeem` の組み合わせ、`--fee-rate <sat/vB>`、`--electrum-url <URL>`）。
+  「入金 → claim（preimage 開示）/ refund（CLTV 満了後）」を実行して観察する学習用 CLI。
+- 入力 / 出力: `cargo run -- p2wsh claim`（`p2tr` / `claim` / `refund` の組み合わせ、`--fee-rate <sat/vB>`、`--electrum-url <URL>`）。
   stdout は結果のみ（例: `spend txid: <txid>` と `wallet balance: 99857 sat (confirmed 0, pending 99857)`）、
   ログとエラーは stderr（エラー時は `error: <理由>` で exit 1）。詳細は `docs/DESIGN.md` §3。
 - スコープ外: mainnet の鍵管理、GUI、DB 永続化（必要になったら提案すること）

@@ -6,9 +6,9 @@
 
 | 項目 | 内容 |
 |------|------|
-| 直近コミット | `a9821fa` (`m5`) / ブランチ `develop` / `origin/develop` と同一 |
-| 未コミットの変更 | `AGENTS.md` のみ（「目的・入出力・依存」の古い記述を実態に更新） |
-| 直近の検証 | 2026-11-29 実行: build ✅（警告0）/ test ✅（45件: 単体38 + 結合7）/ clippy ✅ / fmt ✅ / regtest で F7（着金が `wallet balance:` に attempt=1 で反映）✅ / 異常系（`--fee-rate 0.05` は `min relay fee not met` で exit 1、`0.5` は受理）✅ |
+| 直近コミット | `rename the CLTV spend path from redeem to refund`（改名コミット）/ ブランチ `fix-cmd-name` |
+| 未コミットの変更 | なし |
+| 直近の検証 | 2026-11-29 実行: build ✅（警告0）/ test ✅（47件: 単体38 + 結合9）/ clippy ✅ / fmt ✅ / `p2tr refund --help` ✅ / 旧 `p2tr redeem` は `unrecognized subcommand` で exit 2 ✅。regtest の手動確認（F7 着金・minrelay 異常系）は M5 時点の記録を参照 |
 | 検証環境 | regtest データは `target/tmp/regtest-m3`（wallet `w`、tip 246）。bitcoind v31.1.0 / electrs は停止済みでポートも解放済み。起動手順は「引き継ぎメモ」参照 |
 | 進行中タスク | なし（M5 完了） |
 | 次にやること | なし（M0〜M5 完了）。改善候補は「残課題」を参照 |
@@ -23,7 +23,7 @@
 | M1 | walking skeleton（依存追加、`--help`、tracing 初期化、wallet のアドレス表示、Electrum tip 高） | ✅ | build/test/clippy/fmt と `--help` が通る |
 | M2 | `htlc.rs`（OP_SIZE 版 P2WSH/P2TR）とスナップショットテスト | ✅ | F1/F2/F8 のテストが通る |
 | M3 | 入金監視（1秒）・タイムアウト exit 1・`app::decide()` | ✅ | F3/F6 のテストが通る |
-| M4 | `spend.rs`（claim/redeem 署名・witness・`log_tx`）と broadcast | ✅ | F4/F5/F9/F10 のテストが通る |
+| M4 | `spend.rs`（claim/refund 署名・witness・`log_tx`）と broadcast | ✅ | F4/F5/F9/F10 のテストが通る |
 | M5 | 異常系・README 更新・regtest 手動検証の記録 | ✅ | 受け入れ条件（DESIGN §10）を満たす |
 
 ## 決定事項ログ
@@ -36,13 +36,13 @@
 | 2026-11-28 | Memory Bank 公式の6ファイル構成は採用しない | 更新コストが高く、現段階では `DESIGN.md` + `PROGRESS.md` で足りる | docs 構成 |
 | 2026-11-28 | タスク区切りは「`PROGRESS.md` 更新 → `/newtask` → 新タスク冒頭で3行要約」を定型とする | 会話全文は引き継げないため、要約とファイルの二重化で取りこぼしを防ぐ | 運用ルール |
 | 2026-11-28 | git コミットはユーザーの明示指示があるまで行わない | 破壊的操作は事前承認制とする方針に合わせる | git 運用 |
-| 2026-11-28 | HTLC は P2WSH（OP_IF/OP_ELSE）と P2TR（2 leaf、key path は NUMS で無効）の2方式 | 両方式を比較でき、P2TR の redeem が CLTV を迂回できない | htlc |
+| 2026-11-28 | HTLC は P2WSH（OP_IF/OP_ELSE）と P2TR（2 leaf、key path は NUMS で無効）の2方式 | 両方式を比較でき、P2TR の refund が CLTV を迂回できない | htlc |
 | 2026-11-28 | claim 経路の先頭で `OP_SIZE <32> OP_EQUALVERIFY` を実行 | preimage 長の誤りを早期に弾く（ユーザー指示） | htlc |
 | 2026-11-28 | 手数料率は `f64` sat/vB で受け取り `FeeRate::from_sat_per_kwu(rate*250)` に換算 | `FeeRate` が整数 sat/kWU 表現のため（小数対応の指示） | spend/cli |
 | 2026-11-28 | 内蔵ウォレットは in-memory（`create_wallet_no_persist`） | DB 永続化はスコープ外。ファイル化は `create_wallet(&mut persister)` で差し替え可能 | wallet |
 | 2026-11-28 | HTLC の署名は bdk_wallet に任せず rust-bitcoin で手組み | bdk_wallet 3.x は tapscript 署名を保証せず、`SignOptions`/`KeyMap` も非推奨化 | spend |
 | 2026-11-28 | ログは `tracing` のみ導入。既定 INFO、`RUST_LOG` でレベル変更。専用フラグは作らない | 必要時に TX ダンプを見られれば十分（ユーザー指示） | main |
-| 2026-11-28 | CLI は `p2wsh`/`p2tr` × `claim`/`redeem` の2段サブコマンド | 指定が自然に読める（Q2=A） | cli |
+| 2026-11-28 | CLI は `p2wsh`/`p2tr` × `claim`/`refund` の2段サブコマンド | 指定が自然に読める（Q2=A） | cli |
 | 2026-11-28 | Electrum の接続・読み書きタイムアウトを 10 秒にする（`CONNECT_TIMEOUT`） | サーバ未起動時にハングせずエラー終了させるため（実測でハングを確認） | chain |
 | 2026-11-28 | `consts.rs` に `#![allow(dead_code)]` を置く | 仕様の定数を先に明示しつつ build を警告なしに保つ。M5 で外す | consts |
 | 2026-11-28 | P2WSH は `OP_IF` 1 本、P2TR は depth 1 の 2 leaf（control block は 65 バイト） | 分岐を素直に表現でき、BIP341 の最短 control block になる | htlc |
@@ -55,8 +55,8 @@
 | 2026-11-28 | `main` は `anyhow::Result` を返さず、`error: {:#}` を出して `exit(1)` する | `Result` を返すと `Error: <Debug>` の複数行になり DESIGN §3 の出力形式と合わない | main |
 | 2026-11-28 | regtest 検証は既定ポート（RPC 18443 / Electrum 50001）を使う。占有されている場合のみ代替ポート（bitcoind は `rpcport=18446` + `listen=0`、electrs は `--monitoring-addr` / `--http-addr` を変更）に逃げる | 既定ポートで問題なく動作することを確認済み。代替手順はポート衝突時に electrs が 24224 で panic した実測に基づく | 検証手順 |
 | 2026-11-28 | 既存 datadir の再利用時は `createwallet w` が失敗するため `loadwallet w` で読み込む | `createwallet` は `load_on_startup` を既定で設定しないため、再起動後に RPC が `-18 wallet not loaded` を返した（実測） | 検証手順 |
-| 2026-11-28 | P2WSH の witness は claim `[sig, preimage, <01>, script]` / redeem `[sig, <空>, script]` | `OP_IF` がスタック先頭を消費するため、claim は preimage の下に真値、redeem は空を積む必要がある（regtest で確認済み） | spend |
-| 2026-11-28 | claim は `nLockTime=0` / `sequence=0xFFFFFFFF`、redeem は `nLockTime=locktime` / `sequence=0xFFFFFFFE` | claim に CLTV は不要。redeem は CLTV を有効にしつつ RBF を無効にする（F5） | spend |
+| 2026-11-28 | P2WSH の witness は claim `[sig, preimage, <01>, script]` / refund `[sig, <空>, script]` | `OP_IF` がスタック先頭を消費するため、claim は preimage の下に真値、refund は空を積む必要がある（regtest で確認済み） | spend |
+| 2026-11-28 | claim は `nLockTime=0` / `sequence=0xFFFFFFFF`、refund は `nLockTime=locktime` / `sequence=0xFFFFFFFE` | claim に CLTV は不要。refund は CLTV を有効にしつつ RBF を無効にする（F5） | spend |
 | 2026-11-28 | BIP342 の `codesep_pos` は `0xFFFFFFFF` を渡す（`OP_CODESEPARATOR` / `OP_SUCCESS` を使わないため） | tapscript の signature message extension（`tapleaf_hash` / `key_version` / `codesep_pos`）は BIP342 の規定。`0` を渡したら bitcoind が `Invalid Schnorr signature` を返した（regtest で実測）。修正後に broadcast 成功 | spend |
 | 2026-11-28 | 手数料は「署名を最大長（ECDSA 73 / schnorr 64 バイト）で見積もった重量 × 手数料率（切り上げ）」 | 実署名はこれより短いため、実行レートが要求レートを下回らない（単体テストで担保） | spend |
 | 2026-11-28 | `--fee-rate` の検証は `app::run` の冒頭で行う | 監視で長時間待った後に引数エラーが判明するのを避ける | app |
@@ -67,6 +67,7 @@
 | 2026-11-29 | `consts.rs` の `#![allow(dead_code)]` を削除 | M5 で全定数が使用済みになり、警告なしでビルドできることを確認 | consts |
 | 2026-11-29 | 異常系の結合テストは「接続できないアドレス」ではなく「解釈できない URL」を使う | `tcp://127.0.0.1:1` は `CONNECT_TIMEOUT`(10 秒) まで再試行してテストが 10 秒かかった（実測）。`bogus` なら約 0.1 秒 | tests |
 | 2026-11-29 | minrelay の記述を「1 sat/vB」から「0.1 sat/vB」に修正 | bitcoind v31.1.0 の既定は 100 sat/kvB。`--fee-rate 0.5` は受理され、`0.05` が `min relay fee not met, 8 < 14` で拒否された（実測） | docs |
+| 2026-11-29 | CLTV 経路のサブコマンド名を `redeem` から `refund` に改名（`Action::Redeem` → `Action::Refund`、`redeem_leaf` → `refund_leaf`、`p2tr_redeem_leaf` → `p2tr_refund_leaf`、出力の `leaf B (refund)` とドキュメントも統一） | P2SH の redeem script（witness script の旧称）と紛らわしい。既に `keys.refund` / `refund_pubkey` を使っているため語彙を揃えられる | cli/spend/htlc/app/tests/docs |
 
 ## 引き継ぎメモ（セッション再開用）
 
