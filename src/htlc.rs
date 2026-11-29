@@ -1,7 +1,7 @@
 //! HTLC（Hash Time-Locked Contract）のスクリプト構築。
 //!
-//! - P2WSH: 1 本の witness script に `OP_IF`（claim）/ `OP_ELSE`（redeem）を入れる
-//! - P2TR: claim と redeem を別々の tapscript leaf に分ける（key path は NUMS で無効化）
+//! - P2WSH: 1 本の witness script に `OP_IF`（claim）/ `OP_ELSE`（refund）を入れる
+//! - P2TR: claim と refund を別々の tapscript leaf に分ける（key path は NUMS で無効化）
 //!
 //! claim 経路は先頭で `OP_SIZE <32> OP_EQUALVERIFY` を実行し、preimage の長さの誤りを早期に弾く。
 
@@ -34,11 +34,11 @@ pub const PREIMAGE: [u8; consts::PREIMAGE_LEN] = [0x42; consts::PREIMAGE_LEN];
 pub struct HtlcParams {
     /// claim 経路で受け取る側の公開鍵（33 バイト圧縮）。
     pub claim_pubkey: PublicKey,
-    /// redeem 経路で取り戻す側の公開鍵（33 バイト圧縮）。
+    /// refund 経路で取り戻す側の公開鍵（33 バイト圧縮）。
     pub refund_pubkey: PublicKey,
     /// claim で開示する preimage。
     pub preimage: [u8; consts::PREIMAGE_LEN],
-    /// redeem 経路が有効になるブロック高（CLTV）。
+    /// refund 経路が有効になるブロック高（CLTV）。
     pub locktime: u32,
 }
 
@@ -79,7 +79,7 @@ impl HtlcParams {
         XOnlyPublicKey::from(self.claim_pubkey)
     }
 
-    /// redeem 側公開鍵の x-only 表現（tapscript 用）。
+    /// refund 側公開鍵の x-only 表現（tapscript 用）。
     fn refund_xonly(&self) -> XOnlyPublicKey {
         XOnlyPublicKey::from(self.refund_pubkey)
     }
@@ -105,7 +105,7 @@ fn push_preimage_check(builder: Builder, params: &HtlcParams) -> Builder {
         .push_opcode(OP_EQUALVERIFY)
 }
 
-/// P2WSH の witness script を組み立てる（`OP_IF` で claim / redeem を分岐）。
+/// P2WSH の witness script を組み立てる（`OP_IF` で claim / refund を分岐）。
 pub fn p2wsh_script(params: &HtlcParams) -> ScriptBuf {
     push_preimage_check(Builder::new().push_opcode(OP_IF), params)
         .push_key(&params.claim_pubkey)
@@ -128,8 +128,8 @@ pub fn p2tr_claim_leaf(params: &HtlcParams) -> ScriptBuf {
         .into_script()
 }
 
-/// P2TR の redeem leaf（leaf B）を組み立てる。
-pub fn p2tr_redeem_leaf(params: &HtlcParams) -> ScriptBuf {
+/// P2TR の refund leaf（leaf B）を組み立てる。
+pub fn p2tr_refund_leaf(params: &HtlcParams) -> ScriptBuf {
     Builder::new()
         .push_int(params.locktime as i64)
         .push_opcode(OP_CLTV)
@@ -170,8 +170,8 @@ pub struct P2trHtlc {
     pub params: HtlcParams,
     /// claim 用の tapscript（leaf A）。
     pub claim_leaf: ScriptBuf,
-    /// redeem 用の tapscript（leaf B）。
-    pub redeem_leaf: ScriptBuf,
+    /// refund 用の tapscript（leaf B）。
+    pub refund_leaf: ScriptBuf,
     /// taproot の内部情報（output key と control block の導出に使う）。
     pub spend_info: TaprootSpendInfo,
     /// 入金先アドレス。
@@ -184,14 +184,14 @@ impl P2trHtlc {
     /// 2 leaf の balanced tree を作り、internal key に NUMS 点を使って key path を無効化する。
     pub fn build(secp: &Secp256k1<All>, params: HtlcParams) -> Result<Self> {
         let claim_leaf = p2tr_claim_leaf(&params);
-        let redeem_leaf = p2tr_redeem_leaf(&params);
+        let refund_leaf = p2tr_refund_leaf(&params);
         let internal_key = nums_internal_key()?;
 
         let spend_info = TaprootBuilder::new()
             .add_leaf(1, claim_leaf.clone())
             .context("failed to add the claim leaf")?
-            .add_leaf(1, redeem_leaf.clone())
-            .context("failed to add the redeem leaf")?
+            .add_leaf(1, refund_leaf.clone())
+            .context("failed to add the refund leaf")?
             .finalize(secp, internal_key)
             .map_err(|_| anyhow::anyhow!("failed to finalize the taptree"))?;
 
@@ -205,7 +205,7 @@ impl P2trHtlc {
         Ok(Self {
             params,
             claim_leaf,
-            redeem_leaf,
+            refund_leaf,
             spend_info,
             address,
         })
@@ -275,7 +275,7 @@ mod tests {
     const P2WSH_SCRIPT_HEX: &str = "6382012088a820425ed4e4a36b30ea21b90e21c712c649e8214c29b7eaf68089d1039c6e55384c88210296928602758150d2b4a8a253451b887625b94ab0a91f801f1408cb33b9cf0f83ac670175b17521026add811de19c2f67798ebf3cdfff8abec89a2b628d58b099b9ebd7ca4e3c6280ac68";
     const P2WSH_ADDRESS: &str = "bcrt1qr33h2g3d6m92fg8skv4kadsqkaec4su9a4klsd4w4xgw4eq6wmcqkmyndk";
     const P2TR_CLAIM_LEAF_HEX: &str = "82012088a820425ed4e4a36b30ea21b90e21c712c649e8214c29b7eaf68089d1039c6e55384c882096928602758150d2b4a8a253451b887625b94ab0a91f801f1408cb33b9cf0f83ac";
-    const P2TR_REDEEM_LEAF_HEX: &str =
+    const P2TR_REFUND_LEAF_HEX: &str =
         "0175b175206add811de19c2f67798ebf3cdfff8abec89a2b628d58b099b9ebd7ca4e3c6280ac";
     const P2TR_ADDRESS: &str = "bcrt1pk4x2zlh70mevh4sp5yt5ly7fsn0y5uv4y896hf2paxsksl0zekqqs2mvy4";
     const P2TR_OUTPUT_KEY: &str =
@@ -343,9 +343,9 @@ mod tests {
     }
 
     #[test]
-    fn p2tr_redeem_leaf_matches_snapshot_and_encodes_locktime_minimally() {
+    fn p2tr_refund_leaf_matches_snapshot_and_encodes_locktime_minimally() {
         let htlc = P2trHtlc::build(&secp(), params()).expect("p2tr htlc");
-        let bytes = htlc.redeem_leaf.as_bytes();
+        let bytes = htlc.refund_leaf.as_bytes();
 
         // <locktime> OP_CLTV OP_DROP <refund_xonly(32)> OP_CHECKSIG
         assert_eq!(&bytes[0..3], &[0x01, 0x75, OP_CLTV.to_u8()]);
@@ -358,7 +358,7 @@ mod tests {
         assert_eq!(bytes[37], OP_CHECKSIG.to_u8());
         assert_eq!(bytes.len(), 38);
 
-        assert_eq!(htlc.redeem_leaf.to_hex_string(), P2TR_REDEEM_LEAF_HEX);
+        assert_eq!(htlc.refund_leaf.to_hex_string(), P2TR_REFUND_LEAF_HEX);
     }
 
     #[test]
@@ -376,9 +376,9 @@ mod tests {
         assert_eq!(first.address.to_string(), P2TR_ADDRESS);
 
         let claim = first.control_block(&first.claim_leaf).expect("claim cb");
-        let redeem = first.control_block(&first.redeem_leaf).expect("redeem cb");
+        let refund = first.control_block(&first.refund_leaf).expect("refund cb");
         assert_eq!(claim.size(), 65);
-        assert_eq!(redeem.size(), 65);
+        assert_eq!(refund.size(), 65);
         assert_eq!(claim.internal_key, nums_internal_key().expect("nums"));
         assert_eq!(
             claim.serialize(),

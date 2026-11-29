@@ -6,7 +6,7 @@
 ## 1. 目的
 
 Bitcoin の HTLC（Hash Time-Locked Contract）を **P2WSH** と **P2TR（tapscript）** の2方式で組み立て、
-regtest 上で「入金 → claim（preimage 開示）/ redeem（CLTV 満了後）」を実行する学習用 CLI。
+regtest 上で「入金 → claim（preimage 開示）/ refund（CLTV 満了後）」を実行する学習用 CLI。
 タイムロックと監視の挙動を、bdk_wallet 製の内蔵ウォレットと Electrum バックエンドを通して観察する。
 
 ## 2. スコープ外
@@ -33,13 +33,13 @@ wallet balance: 99857 sat (confirmed 0, pending 99857)
 ```
 
 ```sh
-$ cargo run -- p2tr redeem --fee-rate 0.5
+$ cargo run -- p2tr refund --fee-rate 0.5
 # stdout（結果のみ。値は tip=101 / locktime=117 の例）
 type: p2tr
 htlc address: bcrt1pk4x2zlh70mevh4sp5yt5ly7fsn0y5uv4y896hf2paxsksl0zekqqs2mvy4
 internal key: 50929b74... (NUMS: key path 無効)
 leaf A (claim): 82012088a820425ed4e...33b9cf0f83ac
-leaf B (redeem): 0175b175206add811...3c6280ac
+leaf B (refund): 0175b175206add811...3c6280ac
 locktime: 117 (tip 101 + 16), deadline: 133 (tip 101 + 32)
 waiting for locktime: 117 (tip=110)
 spend txid: <txid>
@@ -68,7 +68,7 @@ $ echo $?
 | F2 | P2TR の HTLC を 2 leaf で構築してアドレスを出力（key path は NUMS で無効） | Must | output key / control block が決定的（単体テスト） |
 | F3 | HTLC アドレスへの入金を `POLL_INTERVAL`(1秒) で監視 | Must | `script_list_unspent` で検出し txid / vout / value / height を出力 |
 | F4 | claim: preimage を開示し受取鍵で署名して broadcast | Must | claim 経路の witness が組まれ txid を出力して exit 0 |
-| F5 | redeem: CLTV（実行時 tip + 16）満了後に送金側鍵で署名して broadcast | Must | `nLockTime = locktime`、`sequence = 0xFFFFFFFE`、tip >= locktime で送出 |
+| F5 | refund: CLTV（実行時 tip + 16）満了後に送金側鍵で署名して broadcast | Must | `nLockTime = locktime`、`sequence = 0xFFFFFFFE`、tip >= locktime で送出 |
 | F6 | tip が start + 32 に達したら監視を止めてエラー終了 | Must | stderr に理由を出し **exit code 1** |
 | F7 | 送金先は内蔵ウォレットのアドレス。事後に full_scan で着金確認 | Should | `STOP_GAP=20` / `BATCH_SIZE=10` で同期し、送金 TX をウォレットが認識するまで最大 `PAYOUT_SCAN_ATTEMPTS` 回再試行して `balance()` に反映 |
 | F8 | preimage は 32 バイト固定。claim 経路が `OP_SIZE` で長さを検証 | Must | claim スクリプト / leaf A の先頭に `OP_SIZE <32> OP_EQUALVERIFY`（単体テスト） |
@@ -91,11 +91,11 @@ $ echo $?
 ```text
 src/
 ├── main.rs       # エントリポイント。tracing 初期化と App::run の呼び出しのみ
-├── cli.rs        # clap: <p2wsh|p2tr> <claim|redeem> と --electrum-url / --fee-rate
+├── cli.rs        # clap: <p2wsh|p2tr> <claim|refund> と --electrum-url / --fee-rate
 ├── consts.rs     # 定数（CLTV_DELTA, MONITOR_DELTA, POLL_INTERVAL, STOP_GAP, BATCH_SIZE, ...）
 ├── keys.rs       # 固定テストシードから HTLC 用2鍵と内蔵ウォレット descriptor を導出
 ├── htlc.rs       # HTLC スクリプト構築（P2WSH / P2TR）とアドレス・control block
-├── spend.rs      # claim/redeem の TX 構築・署名・witness 組立・手数料計算・log_tx
+├── spend.rs      # claim/refund の TX 構築・署名・witness 組立・手数料計算・log_tx
 ├── chain.rs      # Electrum 接続、tip 高取得、入金監視、broadcast
 ├── wallet.rs     # bdk_wallet(in-memory)、reveal_next_address、full_scan、balance
 └── app.rs        # 状態遷移（待機・判定）とオーケストレーション
@@ -136,10 +136,10 @@ src/
 - [x] `cargo test` が全件通る
 - [x] `cargo clippy --all-targets -- -D warnings` が通る
 - [x] `cargo fmt --check` が通る
-- [x] `cargo run -- --help` が2段サブコマンド（p2wsh/p2tr × claim/redeem）を表示する
+- [x] `cargo run -- --help` が2段サブコマンド（p2wsh/p2tr × claim/refund）を表示する
 - [x] 未入金のまま deadline に達すると exit code 1 で終了する
-- [x] `RUST_LOG=debug` で claim/redeem の TX ダンプが出る（既定では出ない）
-- [x] regtest + Electrum で p2wsh claim / p2tr claim / p2tr redeem が手動実行で成功する
+- [x] `RUST_LOG=debug` で claim/refund の TX ダンプが出る（既定では出ない）
+- [x] regtest + Electrum で p2wsh claim / p2tr claim / p2tr refund が手動実行で成功する
 - [x] 送金後に `full_scan` の残高（`wallet balance:`）へ着金が反映される（regtest で実測）
 - [x] 異常系（`--fee-rate 0` / `NaN` / `inf` / 数値でない値、不正な Electrum URL、minrelay 未満の手数料率）で exit 1 と `error:` 出力になる
 
@@ -147,8 +147,8 @@ src/
 
 | # | 質問 | 状態 |
 |---|------|------|
-| Q1 | 何を作るか | 解決: P2WSH/P2TR の HTLC を regtest で claim/redeem する CLI |
-| Q2 | CLI のサブコマンド構成 | 解決: `p2wsh`/`p2tr` × `claim`/`redeem` の2段サブコマンド |
+| Q1 | 何を作るか | 解決: P2WSH/P2TR の HTLC を regtest で claim/refund する CLI |
+| Q2 | CLI のサブコマンド構成 | 解決: `p2wsh`/`p2tr` × `claim`/`refund` の2段サブコマンド |
 | Q3 | 外部クレートの利用可否 | 解決: §7 の7クレートを承認 |
 
 残: なし（実装中に新たな未決が生じたらここに追加する）
@@ -161,5 +161,6 @@ src/
 | 2026-11-28 | M0: 目的・機能要件 F1〜F10・依存クレート・テスト方針を確定 |
 | 2026-11-28 | M2: `htlc.rs`（P2WSH/P2TR の構築、NUMS internal key、control block）とスナップショットテストを追加。ログ出力を stderr に修正 |
 | 2026-11-28 | M3: 入金監視（`chain::list_deposits`、1秒ポーリング）、`app::decide()`、deadline 超過の exit 1 を追加 |
-| 2026-11-28 | M4: `spend.rs`（claim/redeem の TX 構築・署名（P2WSH は BIP143、P2TR は BIP341 + BIP342 の tapscript 拡張）・手数料計算・`log_tx`）と `chain::broadcast` を追加。regtest で4パターンの送金と着金を確認 |
+| 2026-11-28 | M4: `spend.rs`（claim/refund の TX 構築・署名（P2WSH は BIP143、P2TR は BIP341 + BIP342 の tapscript 拡張）・手数料計算・`log_tx`）と `chain::broadcast` を追加。regtest で4パターンの送金と着金を確認 |
 | 2026-11-29 | M5: `wallet::full_scan`（`STOP_GAP`/`BATCH_SIZE`）と着金確認（`wallet balance:` 出力）を追加。異常系の結合テストを4件追加し、README を実装内容に合わせて更新。`consts.rs` の `#![allow(dead_code)]` を削除 |
+| 2026-11-29 | CLTV 経路のサブコマンド名を `redeem` から `refund` に改名。P2SH の redeem script との混同を避けるため、`Action::Redeem` → `Action::Refund`、`redeem_leaf` → `refund_leaf`、`p2tr_redeem_leaf` → `p2tr_refund_leaf`、P2TR の出力ラベル `leaf B (refund)` と各ドキュメントも統一した |

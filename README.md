@@ -1,7 +1,7 @@
 # bdk-script-example3
 
 Bitcoin の **HTLC（Hash Time-Locked Contract）** を **P2WSH** と **P2TR（tapscript）** の2方式で組み立て、
-regtest 上で「入金 → claim（preimage 開示）/ redeem（CLTV 満了後に返金）」を実行する学習用 CLI。
+regtest 上で「入金 → claim（preimage 開示）/ refund（CLTV 満了後に返金）」を実行する学習用 CLI。
 bdk_wallet 製の内蔵ウォレットと Electrum バックエンドを通して、タイムロックと監視の挙動を観察する。
 
 - 対応ネットワーク: **regtest のみ**
@@ -11,10 +11,10 @@ bdk_wallet 製の内蔵ウォレットと Electrum バックエンドを通し�
 
 | 機能 | 内容 |
 |------|------|
-| HTLC の構築 | P2WSH（`OP_IF`/`OP_ELSE`）と P2TR（claim/redeem の2 leaf、key path は NUMS で無効） |
+| HTLC の構築 | P2WSH（`OP_IF`/`OP_ELSE`）と P2TR（claim/refund の2 leaf、key path は NUMS で無効） |
 | 入金監視 | 1 秒間隔で `script_list_unspent` を確認し、確定（1 承認）した入金を待つ |
 | claim | preimage を開示して受け取り手の鍵で署名し broadcast |
-| redeem | CLTV（実行時 tip + 16）満了後に送金者の鍵で署名し broadcast |
+| refund | CLTV（実行時 tip + 16）満了後に送金者の鍵で署名し broadcast |
 | タイムアウト | tip が start + 32 に達したら監視を止めて exit 1 |
 | 着金確認 | 送金先（内蔵ウォレット）を `full_scan` で同期し `balance` に反映 |
 | ログ | `tracing` で stderr に出力。`RUST_LOG=debug` で TX ダンプ |
@@ -31,8 +31,8 @@ bdk_wallet 製の内蔵ウォレットと Electrum バックエンドを通し�
 ```sh
 cargo run -- p2wsh claim
 cargo run -- p2tr claim
-cargo run -- p2wsh redeem
-cargo run -- p2tr redeem --fee-rate 2.5
+cargo run -- p2wsh refund
+cargo run -- p2tr refund --fee-rate 2.5
 ```
 
 - `--fee-rate <SAT_PER_VB>` … 手数料率（sat/vB、小数可、既定 1.0）。署名を最大長で見積もって切り上げるため、実行レートが要求を下回らない
@@ -58,7 +58,7 @@ spend txid: <txid>
 wallet balance: 99857 sat (confirmed 0, pending 99857)
 ```
 
-redeem は CLTV 待ちの間、tip が変わるたびに `waiting for locktime: 117 (tip=110)` を出す。
+refund は CLTV 待ちの間、tip が変わるたびに `waiting for locktime: 117 (tip=110)` を出す。
 
 `wallet balance` は送金後に内蔵ウォレットを `full_scan` した残高。着金はマイニング前でも `pending` に入る。
 内蔵ウォレットは固定 descriptor（in-memory）なので、過去の実行で受け取った分も `confirmed` に含まれる。
@@ -94,11 +94,11 @@ cargo fmt --check
 ```text
 src/
 ├── main.rs       # エントリポイント（tracing 初期化と app::run の呼び出しのみ）
-├── cli.rs        # clap: <p2wsh|p2tr> <claim|redeem> と --electrum-url / --fee-rate
+├── cli.rs        # clap: <p2wsh|p2tr> <claim|refund> と --electrum-url / --fee-rate
 ├── consts.rs     # 定数（CLTV_DELTA, MONITOR_DELTA, POLL_INTERVAL, STOP_GAP, ...）
 ├── keys.rs       # 固定テストシードから HTLC 用2鍵と内蔵ウォレット descriptor を導出
 ├── htlc.rs       # HTLC スクリプト構築（P2WSH / P2TR）とアドレス・control block
-├── spend.rs      # claim/redeem の TX 構築・署名（BIP143 / BIP341+342）・手数料計算
+├── spend.rs      # claim/refund の TX 構築・署名（BIP143 / BIP341+342）・手数料計算
 ├── chain.rs      # Electrum 接続、tip 高取得、入金監視、broadcast
 ├── wallet.rs     # bdk_wallet(in-memory)、送金先アドレス、full_scan、balance
 └── app.rs        # 状態遷移（待機・判定）とオーケストレーション

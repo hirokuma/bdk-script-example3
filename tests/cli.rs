@@ -30,6 +30,30 @@ fn claim_subcommand_is_available_for_both_kinds() {
 }
 
 #[test]
+fn refund_subcommand_is_available_for_both_kinds() {
+    for kind in ["p2wsh", "p2tr"] {
+        let output = run(&[kind, "refund", "--help"]);
+        assert!(output.status.success(), "{kind} refund --help failed");
+    }
+}
+
+#[test]
+fn old_redeem_subcommand_is_rejected() {
+    // P2SH の redeem script と紛らわしいため、CLTV 経路のサブコマンドは `refund` に改名した。
+    let output = run(&["p2tr", "redeem"]);
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "clap must reject the removed subcommand"
+    );
+    assert!(
+        output.stdout.is_empty(),
+        "nothing must be printed on stdout: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+}
+
+#[test]
 fn unknown_action_is_rejected() {
     let output = run(&["p2wsh", "bogus"]);
     assert!(!output.status.success());
@@ -70,7 +94,7 @@ fn zero_fee_rate_exits_with_an_error_before_connecting() {
 #[test]
 fn non_finite_fee_rate_exits_with_an_error() {
     for rate in ["NaN", "inf"] {
-        let output = run(&["p2tr", "redeem", "--fee-rate", rate]);
+        let output = run(&["p2tr", "refund", "--fee-rate", rate]);
         assert_eq!(output.status.code(), Some(1), "--fee-rate {rate}");
 
         let stderr = String::from_utf8_lossy(&output.stderr);

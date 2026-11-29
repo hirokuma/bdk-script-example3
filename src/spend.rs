@@ -1,12 +1,12 @@
-//! claim / redeem のトランザクション構築・署名・手数料計算。
+//! claim / refund のトランザクション構築・署名・手数料計算。
 //!
 //! HTLC の署名は bdk_wallet に任せず rust-bitcoin で手組みする（PROGRESS の決定事項を参照）。
 //! witness の要素順はスクリプトの評価順に合わせてある。
 //!
 //! - P2WSH claim: `[sig, preimage, <真>, witness_script]`
-//! - P2WSH redeem: `[sig, <空>, witness_script]`（`OP_IF` を偽にして `OP_ELSE` 側へ進む）
+//! - P2WSH refund: `[sig, <空>, witness_script]`（`OP_IF` を偽にして `OP_ELSE` 側へ進む）
 //! - P2TR claim: `[sig, preimage, claim_leaf, control_block]`
-//! - P2TR redeem: `[sig, redeem_leaf, control_block]`
+//! - P2TR refund: `[sig, refund_leaf, control_block]`
 
 use anyhow::{Context, Result, anyhow, bail};
 use bitcoin::absolute::LockTime;
@@ -65,7 +65,7 @@ pub fn fee_rate_from_sat_per_vb(rate: f64) -> Result<FeeRate> {
 /// 入金を送金するトランザクションを組み立てて署名する。
 ///
 /// 出力は `payout` 宛の 1 つだけで、金額は「入金額 - 手数料」。
-/// claim は `nLockTime = 0` / `sequence = 0xFFFFFFFF`、redeem は `nLockTime = locktime` /
+/// claim は `nLockTime = 0` / `sequence = 0xFFFFFFFF`、refund は `nLockTime = locktime` /
 /// `sequence = 0xFFFFFFFE`（CLTV を有効にしつつ RBF は無効）にする。
 pub fn spend(
     secp: &Secp256k1<All>,
@@ -92,7 +92,7 @@ pub fn spend(
 
     let (lock_time, sequence) = match action {
         Action::Claim => (LockTime::ZERO, Sequence::MAX),
-        Action::Redeem => (
+        Action::Refund => (
             LockTime::from_height(htlc.params().locktime)
                 .map_err(|error| anyhow!("the locktime is out of range: {error}"))?,
             Sequence::ENABLE_LOCKTIME_NO_RBF,
@@ -163,7 +163,7 @@ pub fn estimate_weight(htlc: &Htlc, action: Action, payout_script: &Script) -> W
             1,
             htlc.witness_script.len(),
         ]),
-        (Htlc::P2wsh(htlc), Action::Redeem) => {
+        (Htlc::P2wsh(htlc), Action::Refund) => {
             witness_size(&[ECDSA_SIGNATURE_MAX, 0, htlc.witness_script.len()])
         }
         (Htlc::P2tr(htlc), Action::Claim) => witness_size(&[
@@ -172,8 +172,8 @@ pub fn estimate_weight(htlc: &Htlc, action: Action, payout_script: &Script) -> W
             htlc.claim_leaf.len(),
             CONTROL_BLOCK,
         ]),
-        (Htlc::P2tr(htlc), Action::Redeem) => {
-            witness_size(&[SCHNORR_SIGNATURE, htlc.redeem_leaf.len(), CONTROL_BLOCK])
+        (Htlc::P2tr(htlc), Action::Refund) => {
+            witness_size(&[SCHNORR_SIGNATURE, htlc.refund_leaf.len(), CONTROL_BLOCK])
         }
     };
 
@@ -206,7 +206,7 @@ fn sign_p2wsh(
     let keys = keys::htlc_keys(secp)?;
     let keypair = match action {
         Action::Claim => keys.claim,
-        Action::Redeem => keys.refund,
+        Action::Refund => keys.refund,
     };
 
     let sighash = SighashCache::new(&*tx)
@@ -232,7 +232,7 @@ fn sign_p2wsh(
             witness.push(htlc.params.preimage);
             witness.push([1u8]);
         }
-        Action::Redeem => {
+        Action::Refund => {
             // OP_IF を偽にして OP_ELSE 側（CLTV）へ進む。
             witness.push(&[] as &[u8]);
         }
@@ -258,11 +258,11 @@ fn sign_p2tr(
     let keys = keys::htlc_keys(secp)?;
     let keypair = match action {
         Action::Claim => keys.claim,
-        Action::Redeem => keys.refund,
+        Action::Refund => keys.refund,
     };
     let leaf = match action {
         Action::Claim => &htlc.claim_leaf,
-        Action::Redeem => &htlc.redeem_leaf,
+        Action::Refund => &htlc.refund_leaf,
     };
 
     let leaf_hash = TapLeafHash::from_script(leaf, LeafVersion::TapScript);
@@ -366,7 +366,7 @@ mod tests {
     #[test]
     fn estimate_covers_the_signed_transaction() {
         for kind in [ScriptKind::P2wsh, ScriptKind::P2tr] {
-            for action in [Action::Claim, Action::Redeem] {
+            for action in [Action::Claim, Action::Refund] {
                 let htlc = htlc(kind);
                 let spent = signed(kind, action);
                 let payout_script = &spent.tx.output[0].script_pubkey;
@@ -388,7 +388,7 @@ mod tests {
     #[test]
     fn signing_is_deterministic() {
         for kind in [ScriptKind::P2wsh, ScriptKind::P2tr] {
-            for action in [Action::Claim, Action::Redeem] {
+            for action in [Action::Claim, Action::Refund] {
                 let first = signed(kind, action);
                 let second = signed(kind, action);
                 assert_eq!(
@@ -443,9 +443,9 @@ mod tests {
     }
 
     #[test]
-    fn redeem_sets_locktime_and_sequence() {
+    fn refund_sets_locktime_and_sequence() {
         for kind in [ScriptKind::P2wsh, ScriptKind::P2tr] {
-            let spent = signed(kind, Action::Redeem);
+            let spent = signed(kind, Action::Refund);
             assert_eq!(
                 spent.tx.lock_time,
                 LockTime::from_height(LOCKTIME).expect("locktime")
@@ -480,19 +480,19 @@ mod tests {
     }
 
     #[test]
-    fn p2wsh_redeem_witness_layout_takes_the_else_branch() {
+    fn p2wsh_refund_witness_layout_takes_the_else_branch() {
         let htlc = htlc(ScriptKind::P2wsh);
         let Htlc::P2wsh(inner) = &htlc else {
             panic!("expected p2wsh");
         };
-        let spent = signed(ScriptKind::P2wsh, Action::Redeem);
+        let spent = signed(ScriptKind::P2wsh, Action::Refund);
         let witness = &spent.tx.input[0].witness;
 
         assert_eq!(witness.len(), 3);
         assert!(witness.nth(0).expect("signature").len() >= 71);
         assert!(
             witness.nth(1).expect("branch").is_empty(),
-            "OP_IF must be false for the redeem path"
+            "OP_IF must be false for the refund path"
         );
         assert_eq!(
             witness.nth(2).expect("witness script"),
@@ -527,23 +527,23 @@ mod tests {
     }
 
     #[test]
-    fn p2tr_redeem_witness_layout() {
+    fn p2tr_refund_witness_layout() {
         let htlc = htlc(ScriptKind::P2tr);
         let Htlc::P2tr(inner) = &htlc else {
             panic!("expected p2tr");
         };
-        let spent = signed(ScriptKind::P2tr, Action::Redeem);
+        let spent = signed(ScriptKind::P2tr, Action::Refund);
         let witness = &spent.tx.input[0].witness;
 
         assert_eq!(witness.len(), 3);
         assert_eq!(witness.nth(0).expect("signature").len(), SCHNORR_SIGNATURE);
-        assert_eq!(witness.nth(1).expect("leaf"), inner.redeem_leaf.as_bytes());
+        assert_eq!(witness.nth(1).expect("leaf"), inner.refund_leaf.as_bytes());
         let control_block = witness.nth(2).expect("control block");
         assert_eq!(control_block.len(), CONTROL_BLOCK);
         assert_eq!(
             control_block,
             inner
-                .control_block(&inner.redeem_leaf)
+                .control_block(&inner.refund_leaf)
                 .expect("control block")
                 .serialize()
         );

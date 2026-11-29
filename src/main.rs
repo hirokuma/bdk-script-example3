@@ -1,4 +1,4 @@
-//! P2WSH / P2TR の HTLC を regtest で claim / redeem する学習用 CLI。
+//! P2WSH / P2TR の HTLC を regtest で claim / refund する学習用 CLI。
 
 mod app;
 mod chain;

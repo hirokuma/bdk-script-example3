@@ -17,7 +17,7 @@ use crate::wallet;
 
 /// エントリポイントから呼ばれる本体。
 ///
-/// HTLC を構築してアドレスを表示し、入金を監視したうえで claim / redeem の
+/// HTLC を構築してアドレスを表示し、入金を監視したうえで claim / refund の
 /// トランザクションを組み立て・署名して broadcast する。
 pub fn run(cli: Cli) -> Result<()> {
     let kind = cli.command.kind();
@@ -60,7 +60,7 @@ pub fn run(cli: Cli) -> Result<()> {
         debug!(
             output_key = %htlc.output_key(),
             claim_control_block_size = htlc.control_block(&htlc.claim_leaf)?.size(),
-            redeem_control_block_size = htlc.control_block(&htlc.redeem_leaf)?.size(),
+            refund_control_block_size = htlc.control_block(&htlc.refund_leaf)?.size(),
             "taproot spend info"
         );
     }
@@ -75,7 +75,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 htlc::NUMS_INTERNAL_KEY
             );
             println!("leaf A (claim): {}", htlc.claim_leaf.to_hex_string());
-            println!("leaf B (redeem): {}", htlc.redeem_leaf.to_hex_string());
+            println!("leaf B (refund): {}", htlc.refund_leaf.to_hex_string());
         }
     }
     println!(
@@ -155,7 +155,7 @@ fn wait_for_payout(wallet: &mut Wallet, client: &ElectrumClient, txid: Txid) -> 
 pub enum Decision {
     /// 入金がまだ無い（または未承認）。
     WaitingForDeposit,
-    /// 入金は確定したが CLTV が満たされていない（redeem のみ）。
+    /// 入金は確定したが CLTV が満たされていない（refund のみ）。
     WaitingForLocktime,
     /// 送金してよい。
     Ready,
@@ -176,7 +176,7 @@ pub fn decide(
 ) -> Decision {
     match deposit {
         Some(deposit) if deposit.is_confirmed(tip) => {
-            if action == Action::Redeem && tip < locktime {
+            if action == Action::Refund && tip < locktime {
                 Decision::WaitingForLocktime
             } else {
                 Decision::Ready
@@ -190,7 +190,7 @@ pub fn decide(
 /// 送金可能な入金が現れるまで監視する。
 ///
 /// - 入金を初めて見つけた時点（mempool / 承認済み）で `deposit:` 行を stdout に出す
-/// - redeem で CLTV 待ちの間は、tip が変わるたびに `waiting for locktime:` 行を出す
+/// - refund で CLTV 待ちの間は、tip が変わるたびに `waiting for locktime:` 行を出す
 /// - `deadline` に達したらエラーを返す（呼び出し側で exit code 1 になる）
 fn monitor(
     client: &ElectrumClient,
@@ -329,14 +329,14 @@ mod tests {
     }
 
     #[test]
-    fn redeem_waits_for_the_locktime() {
+    fn refund_waits_for_the_locktime() {
         assert_eq!(
-            decide(Action::Redeem, 110, LOCKTIME, DEADLINE, Some(deposit(102))),
+            decide(Action::Refund, 110, LOCKTIME, DEADLINE, Some(deposit(102))),
             Decision::WaitingForLocktime
         );
         assert_eq!(
             decide(
-                Action::Redeem,
+                Action::Refund,
                 LOCKTIME - 1,
                 LOCKTIME,
                 DEADLINE,
@@ -347,10 +347,10 @@ mod tests {
     }
 
     #[test]
-    fn redeem_is_ready_at_and_after_the_locktime() {
+    fn refund_is_ready_at_and_after_the_locktime() {
         assert_eq!(
             decide(
-                Action::Redeem,
+                Action::Refund,
                 LOCKTIME,
                 LOCKTIME,
                 DEADLINE,
@@ -360,7 +360,7 @@ mod tests {
         );
         assert_eq!(
             decide(
-                Action::Redeem,
+                Action::Refund,
                 LOCKTIME + 3,
                 LOCKTIME,
                 DEADLINE,
@@ -374,7 +374,7 @@ mod tests {
     fn unconfirmed_deposit_still_times_out() {
         assert_eq!(
             decide(
-                Action::Redeem,
+                Action::Refund,
                 DEADLINE,
                 LOCKTIME,
                 DEADLINE,

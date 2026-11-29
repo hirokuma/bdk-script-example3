@@ -23,15 +23,15 @@ impl ScriptKind {
     }
 }
 
-/// claim / redeem のどちらを行うか。
+/// claim / refund のどちらを行うか。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Subcommand)]
 pub enum Action {
     /// preimage を開示して受け取る
     #[command(name = "claim")]
     Claim,
     /// CLTV 満了後に送金者が取り戻す
-    #[command(name = "redeem")]
-    Redeem,
+    #[command(name = "refund")]
+    Refund,
 }
 
 impl Action {
@@ -39,7 +39,7 @@ impl Action {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Claim => "claim",
-            Self::Redeem => "redeem",
+            Self::Refund => "refund",
         }
     }
 }
@@ -50,14 +50,14 @@ pub enum Command {
     /// P2WSH の HTLC を扱う
     #[command(name = "p2wsh")]
     P2wsh {
-        /// claim または redeem
+        /// claim または refund
         #[command(subcommand)]
         action: Action,
     },
     /// P2TR（tapscript）の HTLC を扱う
     #[command(name = "p2tr")]
     P2tr {
-        /// claim または redeem
+        /// claim または refund
         #[command(subcommand)]
         action: Action,
     },
@@ -72,7 +72,7 @@ impl Command {
         }
     }
 
-    /// claim / redeem を返す。
+    /// claim / refund を返す。
     pub fn action(&self) -> Action {
         match self {
             Self::P2wsh { action } | Self::P2tr { action } => *action,
@@ -85,10 +85,10 @@ impl Command {
 #[command(
     name = "bdk-script-example3",
     version,
-    about = "P2WSH / P2TR の HTLC を regtest で claim / redeem する学習用 CLI"
+    about = "P2WSH / P2TR の HTLC を regtest で claim / refund する学習用 CLI"
 )]
 pub struct Cli {
-    /// サブコマンド（p2wsh / p2tr と claim / redeem）
+    /// サブコマンド（p2wsh / p2tr と claim / refund）
     #[command(subcommand)]
     pub command: Command,
 
@@ -117,9 +117,9 @@ mod tests {
 
     #[test]
     fn parses_nested_subcommands() {
-        let cli = Cli::try_parse_from(["bdk-script-example3", "p2tr", "redeem"]).expect("parse");
+        let cli = Cli::try_parse_from(["bdk-script-example3", "p2tr", "refund"]).expect("parse");
         assert_eq!(cli.command.kind(), ScriptKind::P2tr);
-        assert_eq!(cli.command.action(), Action::Redeem);
+        assert_eq!(cli.command.action(), Action::Refund);
         assert_eq!(cli.electrum_url, consts::ELECTRUM_URL);
         assert_eq!(cli.fee_rate, consts::FEE_RATE_SAT_PER_VB);
     }
