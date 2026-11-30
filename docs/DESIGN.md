@@ -71,11 +71,11 @@ src/
 
 | クレート | 用途 | 状態 |
 |----------|------|------|
-| anyhow 1.0.105 | エラー伝播とコンテキスト付与 | 承認済み |
-| bdk_wallet | in-memory ウォレット、UTXO 追跡、TX 作成 | 承認済み・バージョン未固定 |
-| bdk_electrum | Electrum Server 連携 | 承認済み・バージョン未固定 |
-| tracing / tracing_subscriber | INFO ログと `debug!` のTX内容出力 | 承認済み・バージョン未固定 |
-| clap | 2段サブコマンドの引数解析 | 候補・承認待ち |
+| anyhow 1.0.105 | エラー伝播とコンテキスト付与 | 採用 |
+| bdk_wallet 3.2.1 | in-memory ウォレット、UTXO 追跡、TX 作成 | 採用 |
+| bdk_electrum 0.24.1 | Electrum Server 連携 | 採用 |
+| tracing 0.1.44 / tracing-subscriber 0.3.23 | INFO ログと `debug!` のTX内容出力 | 採用 |
+| clap 4.6.10 | 2段サブコマンドの引数解析 | 採用 |
 
 ## 8. エラー処理方針
 

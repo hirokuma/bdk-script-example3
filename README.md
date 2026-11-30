@@ -4,7 +4,7 @@ Rust (edition 2024) で作る HTLC CLIツール。P2TR/P2WSH、claim/refund を�
 
 ## 現在の状態
 
-M0 完了。P2TR/P2WSH のHTLCアドレス生成、claim/refund、Electrum監視をM1以降で実装する。
+M0 完了。M1のwalking skeletonは完了し、P2TR/P2WSHのHTLC生成、claim/refund、Electrum監視をM2以降で実装する。
 
 ## コマンド
 

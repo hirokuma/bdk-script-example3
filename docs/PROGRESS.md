@@ -9,7 +9,7 @@
 | 直近コミット | なし（初回コミット前・全ファイル untracked） |
 | 未コミットの変更 | ドキュメントを更新中（設計仕様反映済み。実装未着手） |
 | 直近の検証 | 2026-11-28 実行: build ✅ / test ✅（0 tests）/ clippy ✅ / fmt ✅ |
-| 進行中タスク | なし（区切りのため新タスクへ引き継ぎ） |
+| 進行中タスク | なし（M1 完了、M2 実装待ち） |
 | 引き継ぎ方法 | このファイルを更新 → `/newtask` で新タスク開始 → 冒頭で `PROGRESS.md` と `DESIGN.md` を読み3行で要約 |
 | 次にやること | M1 を承認後に開始（下記「引き継ぎメモ」参照） |
 
@@ -20,7 +20,7 @@
 | ID | 内容 | 状態 | 完了条件 |
 |----|------|------|----------|
 | M0 | 仕様確定（DESIGN.md の TODO と Q1〜Q3 を埋める） | ✅ | DESIGN.md に未記入項目がない |
-| M1 | walking skeleton（`--help` と最小サブコマンドが動く） | ⬜ | 受け入れ条件の build/test/clippy/help が通る |
+| M1 | walking skeleton（`--help` と最小サブコマンドが動く） | ✅ | 受け入れ条件の build/test/clippy/help が通る |
 | M2 | 主要機能の実装 | ⬜ | F1 の受け入れ条件を満たす |
 | M3 | 異常系・入力検証 | ⬜ | 異常系テストが通る |
 | M4 | ドキュメント整備と仕上げ | ⬜ | README と DESIGN が実装と一致 |
@@ -38,11 +38,12 @@
 | 2026-11-30 | M0 仕様確定: P2TR/P2WSH の HTLC を in-memory regtest ウォレットで claim/refund するCLIとする | 目的、入出力、機能要件、タイムアウト、監視間隔、Electrum設定を確定するため | DESIGN.md / 実装範囲 |
 | 2026-11-30 | CLI は `p2wsh/p2tr` と `claim/refund` の2段サブコマンドとする | 回答で指定された構成を正とするため | cli.rs |
 | 2026-11-30 | anyhow 1.0.105、tracing/tracing_subscriber、bdk_wallet、bdk_electrum を候補として承認済みとする | ユーザー回答を依存クレートの承認として記録するため | Cargo.toml |
+| 2026-11-30 | M1 完了: Clap 2段サブコマンド、tracing INFO初期化、モジュール骨格を追加 | walking skeletonの受け入れ条件を満たすため | Cargo.toml / src |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- 次にやること: M1 の開始承認を得て、最小の CLI 構造と依存を実装する
-- 注意: M0 は完了。実装前にモジュール構成・データフロー・テスト方針を承認する
+- 次にやること: M2。P2WSH/P2TR HTLC生成とclaim/refund処理を実装する
+- 注意: M0 と M1 は完了。M2では外部Bitcoinネットワーク処理のテスト方針を確定する
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
   > まだコードは書かないでください。その後に M0 として Q1〜Q3 を私に質問してください。
