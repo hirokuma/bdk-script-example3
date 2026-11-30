@@ -1,10 +1,10 @@
 # bdk-script-example3
 
-Rust (edition 2024) で作る CLI ツール。**現在は雛形段階（仕様未定）**。
+Rust (edition 2024) で作る HTLC CLIツール。P2TR/P2WSH、claim/refund を練習する。
 
 ## 現在の状態
 
-仕様策定前。`docs/DESIGN.md` の未決事項を埋めるところから始める。
+M0 完了。P2TR/P2WSH のHTLCアドレス生成、claim/refund、Electrum監視をM1以降で実装する。
 
 ## コマンド
 

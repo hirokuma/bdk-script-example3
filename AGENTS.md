@@ -4,8 +4,8 @@ Rust (edition 2024) の単一バイナリクレート `bdk-script-example3`。
 このファイルは Cline 以外のエージェント（Codex / Cursor / Gemini CLI 等）も読む前提で書く。
 
 ## プロジェクト概要
-- 目的: **未定（TODO: 1〜3行で記入）**
-- 入力 / 出力: **未定（TODO: CLI の usage 例と出力例を記入）**
+- 目的: P2TR/P2WSH の HTLC アドレスを生成し、regtest 上で claim/refund を練習するCLI
+- 入力 / 出力: 2段サブコマンド（`p2wsh|p2tr` × `claim|refund`）、HTLCアドレスまたはTXIDを標準出力
 - スコープ外: mainnet の鍵管理、GUI、DB 永続化（必要になったら提案すること）
 
 > 目的が未記入の間は機能実装に着手しないこと。
