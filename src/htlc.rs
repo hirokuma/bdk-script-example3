@@ -46,5 +46,8 @@ mod tests {
         let hash = sha256::Hash::hash(&preimage);
         assert!(validate_preimage(&preimage, &hash));
         assert!(!validate_preimage(&[1u8; 31], &hash));
+        assert!(!validate_preimage(&[1u8; 33], &hash));
+        let wrong_preimage = [2u8; 32];
+        assert!(!validate_preimage(&wrong_preimage, &hash));
     }
 }
