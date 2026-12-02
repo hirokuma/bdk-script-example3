@@ -8,9 +8,9 @@
 |------|------|
 | 直近コミット | なし（初回コミット前・全ファイル untracked） |
 | 未コミットの変更 | `AGENTS.md` / `README.md` / [`docs/DESIGN.md`](docs/DESIGN.md:1) / [`docs/PROGRESS.md`](docs/PROGRESS.md:1) / [`Cargo.toml`](Cargo.toml:1) / [`src/`](src/main.rs:1) を追加・変更 |
-| 直近の検証 | 2026-12-02 実行: build ✅ / test ✅ / clippy ✅ / fmt ✅ |
-| 進行中タスク | M3（異常系・入力検証）完了、M4（ドキュメント整備と仕上げ）進行中 |
-| 次にやること | 完了確認とセッション引き継ぎメモの更新完了、タスク終了 |
+| 直近の検証 | 2026-12-02 実行: build ✅ / test ✅ / clippy ✅ / fmt ✅ （最終完了確認実施済み） |
+| 進行中タスク | M0〜M4 全て完了 |
+| 次にやること | 特になし（タスク完了） |
 
 ## マイルストーン
 
