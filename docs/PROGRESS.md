@@ -1,16 +1,16 @@
 # 進捗と決定事項: bdk-script-example3
 
-> 新しいセッションを始めるときは、まずこのファイルと `docs/DESIGN.md` を読む。
+> 新しいセッションを始めるときは、まずこのファイルと [`DESIGN.md`](docs/DESIGN.md:1) を読む。
 
 ## 現在の状態（最終更新: 2026-12-02）
 
 | 項目 | 内容 |
 |------|------|
 | 直近コミット | なし（初回コミット前・全ファイル untracked） |
-| 未コミットの変更 | `AGENTS.md` / `README.md` / `docs/DESIGN.md` / `docs/PROGRESS.md` / `Cargo.toml` / `src/` を追加・変更 |
+| 未コミットの変更 | `AGENTS.md` / `README.md` / [`docs/DESIGN.md`](docs/DESIGN.md:1) / [`docs/PROGRESS.md`](docs/PROGRESS.md:1) / [`Cargo.toml`](Cargo.toml:1) / [`src/`](src/main.rs:1) を追加・変更 |
 | 直近の検証 | 2026-12-02 実行: build ✅ / test ✅ / clippy ✅ / fmt ✅ |
-| 進行中タスク | M1 完了、M2（主要機能の実装）へ移行予定 |
-| 次にやること | M2（HTLCスクリプト構築・検証ロジック `src/htlc.rs` の実装）を開始する |
+| 進行中タスク | M2（主要機能の実装）完了、M3（異常系・入力検証）へ移行予定 |
+| 次にやること | M3（異常系・入力検証テストの追加）を開始する |
 
 ## マイルストーン
 
@@ -20,7 +20,7 @@
 |----|------|------|----------|
 | M0 | 仕様確定（DESIGN.md の TODO と Q1〜Q3 を埋める） | ✅ | DESIGN.md に未記入項目がない |
 | M1 | walking skeleton（`--help` と最小サブコマンドが動く） | ✅ | 受け入れ条件の build/test/clippy/help が通る |
-| M2 | 主要機能の実装 | 🟨 | F1 の受け入れ条件を満たす |
+| M2 | 主要機能の実装 | ✅ | F1 の受け入れ条件を満たす |
 | M3 | 異常系・入力検証 | ⬜ | 異常系テストが通る |
 | M4 | ドキュメント整備と仕上げ | ⬜ | README と DESIGN が実装と一致 |
 
@@ -34,18 +34,19 @@
 | 2026-11-28 | Memory Bank 公式の6ファイル構成は採用しない | 更新コストが高く、現段階では `DESIGN.md` + `PROGRESS.md` で足りる | docs 構成 |
 | 2026-11-28 | タスク区切りは「`PROGRESS.md` 更新 → `/newtask` → 新タスク冒頭で3行要約」を定型とする | 会話全文は引き継げないため、要約とファイルの二重化で取りこぼしを防ぐ | 運用ルール |
 | 2026-11-28 | git コミットはユーザーの明示指示があるまで行わない | 破壊的操作は事前承認制とする方針に合わせる | git 運用 |
-| 2026-12-02 | Q1〜Q3 の仕様（P2TR/P2WSH HTLC, claim/refund, bdk_wallet, anyhow/tracing）を決定 | ユーザーからの要件定義回答に基づく | DESIGN.md |
+| 2026-12-02 | Q1〜Q3 の仕様（P2TR/P2WSH HTLC, claim/refund, bdk_wallet, anyhow/tracing）を決定 | ユーザーからの要件定義回答に基づく | [`docs/DESIGN.md`](docs/DESIGN.md:1) |
+| 2026-12-02 | M2実装（`src/htlc.rs`, `src/wallet.rs`, `src/main.rs`）完了 | 設計に基づきHTLC構築ロジックおよびBDKウォレット連携を実装 | [`src/`](src/main.rs:1) |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- 次にやること: M2（HTLCスクリプト構築・検証ロジック `src/htlc.rs` の実装）
-- 注意: 設計確定済みのためコード実装へ進む
+- 次にやること: M3（異常系・入力検証）
+- 注意: M2完了、全検証クリア済み
 
 ## 再開手順
 
 1. `AGENTS.md` を確認
-2. `docs/DESIGN.md` を読む
-3. `docs/PROGRESS.md`（このファイル）を読む
+2. [`docs/DESIGN.md`](docs/DESIGN.md:1) を読む
+3. [`docs/PROGRESS.md`](docs/PROGRESS.md:1)（このファイル）を読む
 4. `git status` / `git log --oneline -5` で実状態を確認
 5. `cargo build && cargo test` で現状を再現
 6. 「現在の状態」と「次にやること」を要約してから作業開始
