@@ -7,10 +7,10 @@
 | 項目 | 内容 |
 |------|------|
 | 直近コミット | なし（初回コミット前・全ファイル untracked） |
-| 未コミットの変更 | `AGENTS.md` / `README.md` / `docs/DESIGN.md` / `docs/PROGRESS.md` を新規追加 |
+| 未コミットの変更 | `AGENTS.md` / `README.md` / `docs/DESIGN.md` / `docs/PROGRESS.md` / `Cargo.toml` / `src/` を追加・変更 |
 | 直近の検証 | 2026-12-02 実行: build ✅ / test ✅ / clippy ✅ / fmt ✅ |
-| 進行中タスク | M0 完了、M1（walking skeleton）へ移行予定 |
-| 次にやること | M1（walking skeleton: `--help` と最小サブコマンドの実装）を開始する |
+| 進行中タスク | M1 完了、M2（主要機能の実装）へ移行予定 |
+| 次にやること | M2（HTLCスクリプト構築・検証ロジック `src/htlc.rs` の実装）を開始する |
 
 ## マイルストーン
 
@@ -19,8 +19,8 @@
 | ID | 内容 | 状態 | 完了条件 |
 |----|------|------|----------|
 | M0 | 仕様確定（DESIGN.md の TODO と Q1〜Q3 を埋める） | ✅ | DESIGN.md に未記入項目がない |
-| M1 | walking skeleton（`--help` と最小サブコマンドが動く） | 🟨 | 受け入れ条件の build/test/clippy/help が通る |
-| M2 | 主要機能の実装 | ⬜ | F1 の受け入れ条件を満たす |
+| M1 | walking skeleton（`--help` と最小サブコマンドが動く） | ✅ | 受け入れ条件の build/test/clippy/help が通る |
+| M2 | 主要機能の実装 | 🟨 | F1 の受け入れ条件を満たす |
 | M3 | 異常系・入力検証 | ⬜ | 異常系テストが通る |
 | M4 | ドキュメント整備と仕上げ | ⬜ | README と DESIGN が実装と一致 |
 
@@ -38,7 +38,7 @@
 
 ## 引き継ぎメモ（セッション再開用）
 
-- 次にやること: M1（walking skeleton と CLI サブコマンド骨組みの実装）
+- 次にやること: M2（HTLCスクリプト構築・検証ロジック `src/htlc.rs` の実装）
 - 注意: 設計確定済みのためコード実装へ進む
 
 ## 再開手順
