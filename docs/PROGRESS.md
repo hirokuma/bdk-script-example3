@@ -8,10 +8,10 @@
 |------|------|
 | 直近コミット | なし（初回コミット前・全ファイル untracked） |
 | 未コミットの変更 | 仕様文書、Cargo依存、walking skeleton、HTLC/Electrum/wallet基盤を更新 |
-| 直近の検証 | 2026-12-03 実行: build ✅ / test ✅（7 tests）/ clippy ✅ / fmt ✅ / --help ✅ |
-| 進行中タスク | M3完了。不正CLI引数、資金不足、0件/複数UTXO、期限前refund、監視高さオーバーフローの異常系テストを追加。M4ドキュメント整備へ進む |
+| 直近の検証 | 2026-12-03 実行: build ✅ / test ✅（17 tests）/ clippy ✅ / fmt ✅ / --help ✅ |
+| 進行中タスク | M4完了。READMEを実装済みCLI仕様と一致させ、外部Electrum結合検証のみ残課題として整理済み |
 | 引き継ぎ方法 | このファイルを更新 → `/newtask` で新タスク開始 → 冒頭で `PROGRESS.md` と `DESIGN.md` を読み3行で要約 |
-| 次にやること | HTLC UTXOの取得、claim/refundトランザクション作成、署名、ブロードキャスト、異常系テストを実装 |
+| 次にやること | ローカルElectrumで資金確認とブロードキャストを結合検証し、失敗系と成功系の結果を記録する |
 
 ## マイルストーン
 
@@ -23,7 +23,7 @@
 | M1 | walking skeleton（`--help` と最小サブコマンドが動く） | ✅ | 受け入れ条件の build/test/clippy/help が通る |
 | M2 | 主要機能の実装 | ✅ | F1/F2/F3/F4の実装とユニットテストを満たす |
 | M3 | 異常系・入力検証 | ✅ | 異常系テストが通る |
-| M4 | ドキュメント整備と仕上げ | 🟨 | README と DESIGN が実装と一致 |
+| M4 | ドキュメント整備と仕上げ | ✅ | README と DESIGN が実装と一致 |
 
 ## 決定事項ログ
 
@@ -44,11 +44,13 @@
 | 2026-12-03 | P2TR/P2WSH HTLCアドレスとElectrum 1秒監視の基盤を実装 | M2のHTLC生成・確認経路を先に検証可能にするため | src/htlc.rs・src/electrum.rs・src/wallet.rs・src/main.rs |
 | 2026-12-03 | HTLC funding UTXO取得、P2WSH/P2TR署名済みclaim/refund TX生成、Electrumブロードキャストを実装 | M2の資金確認からTX公開までを一貫して実装するため | src/electrum.rs・src/wallet.rs・src/main.rs |
 | 2026-12-03 | M3の異常系として不正CLI引数、最小資金、0件/複数UTXO、期限前refund、監視高さオーバーフローをテスト化 | エラー経路を外部Electrumなしで検証可能にし、異常系の仕様を固定するため | src/cli.rs・src/electrum.rs・src/htlc.rs・src/wallet.rs・src/main.rs |
+| 2026-12-03 | READMEを現行CLI・運用前提・残課題に合わせて更新しM4を完了 | 仕様書と実装だけでなく利用者向けREADMEにも実状態を反映するため | README.md・docs/PROGRESS.md |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- 次にやること: M4。READMEと実装の整合確認、ブロードキャスト失敗を含む外部Electrum結合検証の残課題を整理する
+- 次にやること: ローカルElectrumによる資金確認・ブロードキャストの成功系とブロードキャスト失敗系を結合検証する
 - 注意: M3の異常系はユニットテストと実プロセス確認まで完了。外部Electrumを使う資金確認・ブロードキャスト検証は未実施
+- M4完了: READMEを現行CLI、実行前提、検証済み範囲、残課題に合わせて更新済み
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
   > まだコードは書かないでください。その後に M0 として Q1〜Q3 を私に質問してください。
@@ -72,5 +74,4 @@
 
 ## 残課題
 
-- 外部Electrumを使った資金確認とブロードキャスト失敗の結合検証
-- READMEと実装の整合確認（M4）
+- ローカルElectrumを使った資金確認・ブロードキャストの成功系と失敗系の結合検証
