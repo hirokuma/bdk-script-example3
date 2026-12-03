@@ -61,25 +61,28 @@ $ cargo run -- p2tr refund
 - Electrum batch size: 10
 - 手数料レート: 小数対応の定数 `FEE_RATE_SAT_PER_VB = 1.0`
 
-## 6. モジュール構成（案）
+## 6. モジュール構成
 
 ```text
 src/
-├── main.rs      # エントリポイント、トレーシング初期化、エラー報告
-├── cli.rs       # 2段サブコマンドの引数定義と検証
-├── htlc.rs      # P2TR/P2WSHスクリプトとpreimage/claim/refundロジック
-├── wallet.rs    # in-memory BDK walletと送金監視・TX作成
-└── electrum.rs  # Electrum同期とウォレット接続
+├── main.rs      # エントリポイント、tracing初期化、CLIディスパッチ
+├── cli.rs       # 実装済み: 2段サブコマンドの引数定義・検証・単体テスト
+├── htlc.rs      # 未実装: P2TR/P2WSHスクリプトとpreimage/claim/refundロジック
+├── wallet.rs    # 未実装: in-memory BDK walletと送金監視・TX作成
+└── electrum.rs  # 未実装: Electrum同期とウォレット接続
 ```
+
+現在は`main.rs`と`cli.rs`まで実装済み。HTLC、wallet、Electrumモジュールは未実装で、依存クレートの導入は完了している。
 
 ## 7. 依存クレート
 
 | クレート | 用途 | 状態 |
 |----------|------|------|
-| `bdk_wallet` v3.2.1 | in-memory regtestウォレット、UTXO選択、トランザクション作成、ブロードキャスト | 承認済み |
-| `bdk_electrum` v0.24.1 | BDKのElectrumチェーンソースとウォレット同期 | 承認待ち（候補、代替案は直接Electrumクライアント） |
-| `tracing` | INFO/DEBUGログの発行 | 承認済み |
-| `tracing_subscriber` v0.3.23 | INFOレベルのログ初期化 | 承認済み |
+| `bdk_wallet` v3.2.1 | in-memory regtestウォレット、UTXO選択、トランザクション作成、ブロードキャスト | 導入済み・使用開始待ち |
+| `bdk_electrum` v0.24.1 | BDKのElectrumチェーンソースとウォレット同期 | 導入済み・使用開始待ち |
+| `tracing` v0.1.44 | INFO/DEBUGログの発行 | 導入済み |
+| `tracing_subscriber` v0.3.23 | INFOレベルのログ初期化 | 導入済み |
+| `anyhow` v1.0.105 | アプリ層のエラー伝播と文脈付け | 導入済み |
 
 CLI引数解析が必要になった場合は、クレート追加前に再度承認を得る。
 
@@ -130,3 +133,4 @@ CLI引数解析が必要になった場合は、クレート追加前に再度�
 |------|------|
 | 2026-11-28 | 初版（雛形） |
 | 2026-12-03 | M0で目的、CLI、HTLC仕様、wallet/backend、依存方針を確定 |
+| 2026-12-03 | M1のCLI walking skeleton、テスト、承認済み依存とtracing基盤を実装 |

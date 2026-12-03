@@ -7,11 +7,11 @@
 | 項目 | 内容 |
 |------|------|
 | 直近コミット | なし（初回コミット前・全ファイル untracked） |
-| 未コミットの変更 | M0の設計・進捗文書を更新（`src/`・`Cargo.toml` は未変更） |
-| 直近の検証 | 2026-12-03 実行: M1 build ✅ / test ✅（2 tests）/ clippy ✅ / fmt ✅ / --help ✅ / subcommands ✅ |
-| 進行中タスク | M1完了。M2の依存導入承認待ち |
+| 未コミットの変更 | 仕様文書、Cargo依存、walking skeleton、CLI/テストを更新 |
+| 直近の検証 | 2026-12-03 実行: build ✅ / test ✅（2 tests）/ clippy ✅ / fmt ✅ / --help ✅ |
+| 進行中タスク | M2進行中。依存導入とwalking skeletonは完了、HTLC主要ロジックは未着手 |
 | 引き継ぎ方法 | このファイルを更新 → `/newtask` で新タスク開始 → 冒頭で `PROGRESS.md` と `DESIGN.md` を読み3行で要約 |
-| 次にやること | M1（walking skeleton）を開始 |
+| 次にやること | M2のin-memory wallet、Electrum同期、P2TR/P2WSH HTLCとclaim/refund TX生成を実装 |
 
 ## マイルストーン
 
@@ -38,10 +38,13 @@
 | 2026-12-03 | HTLCはP2TR/P2WSH、CLTV locktimeは実行時ブロック高+16、監視上限は+32、ポーリング間隔1秒と決定 | ユーザー回答を実装可能な定数と受け入れ条件へ落とすため | HTLC・監視・CLI仕様 |
 | 2026-12-03 | walletはbdk_wallet 3.2.1のin-memory、バックエンドはElectrum tcp://localhost:50001、stop gap 20・batch size 10と決定 | regtestのローカル環境とユーザー回答を反映するため | wallet・同期仕様 |
 | 2026-12-03 | tracing/tracing_subscriberをINFOレベルで導入し、トランザクション作成時はDEBUG出力と決定 | 通常運用で詳細ログを抑えつつ作成内容を検査可能にするため | ログ仕様・依存 |
+| 2026-12-03 | M2の承認済み依存をCargo.tomlへ追加し、INFO tracingとanyhowエラー処理を導入 | build/testが依存解決後も通る土台を作るため | M2依存・エラー処理 |
+| 2026-12-03 | 2段サブコマンドのP2WSH/P2TRとclaim/refundのCLI解析を実装し、単体テストを追加 | M1のwalking skeletonを完了するため | src/cli.rs・src/main.rs |
+| 2026-12-03 | M1の全検証を通過し、M2でHTLCとwalletロジックへ進む状態を確認 | 現在の実装範囲を明確にするため | プロジェクト全体 |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- 次にやること: M2。依存クレート追加の承認後、BDK in-memory walletとElectrum同期を接続し、HTLC TX生成へ進む
+- 次にやること: M2。BDK in-memory walletとElectrum同期を接続し、P2WSH/P2TRのHTLC、claim/refund TX生成へ進む
 - 注意: M1のwalking skeletonは完了し、HTLC TX生成は未実装
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
@@ -66,4 +69,7 @@
 
 ## 残課題
 
-- M2開始前に、`Cargo.toml`へ追加するクレート名・バージョン・用途・代替案を承認する
+- P2TR/P2WSH HTLCスクリプトとアドレス生成
+- claim/refundトランザクション生成・ブロードキャスト
+- Electrumへの接続と1秒ポーリング
+- claim/refund用の異常系テストとタイムアウト検証
