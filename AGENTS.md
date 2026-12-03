@@ -4,8 +4,8 @@ Rust (edition 2024) の単一バイナリクレート `bdk-script-example3`。
 このファイルは Cline 以外のエージェント（Codex / Cursor / Gemini CLI 等）も読む前提で書く。
 
 ## プロジェクト概要
-- 目的: **未定（TODO: 1〜3行で記入）**
-- 入力 / 出力: **未定（TODO: CLI の usage 例と出力例を記入）**
+- 目的: BitcoinのHTLC（Hash Time Locked Contract）スクリプトを P2TR および P2WSH のそれぞれで構築し、アドレス生成・送金監視（1秒周期、最大32ブロック後まで）・claim/refundの実行（OP_CLTV利用）およびインメモリ `bdk_wallet` による検証を行う。
+- 入力 / 出力: `cargo run -- p2wsh claim` / `cargo run -- p2tr refund` などの2段サブコマンドにより、HTLCアドレス生成、監視状況、送金結果およびTXIDを出力する。
 - スコープ外: mainnet の鍵管理、GUI、DB 永続化（必要になったら提案すること）
 
 > 目的が未記入の間は機能実装に着手しないこと。

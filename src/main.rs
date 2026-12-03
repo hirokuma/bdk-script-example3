@@ -1,4 +1,5 @@
 mod cli;
+mod htlc;
 
 use clap::Parser;
 
@@ -15,10 +16,12 @@ fn main() -> anyhow::Result<()> {
 
     match args.command {
         cli::Commands::P2wsh { action } => {
-            println!("P2WSH action: {:?}", action);
+            let is_claim = matches!(action, cli::HtlcAction::Claim);
+            htlc::run_htlc(true, is_claim)?;
         }
         cli::Commands::P2tr { action } => {
-            println!("P2TR action: {:?}", action);
+            let is_claim = matches!(action, cli::HtlcAction::Claim);
+            htlc::run_htlc(false, is_claim)?;
         }
     }
 
