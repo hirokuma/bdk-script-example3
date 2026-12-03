@@ -67,12 +67,12 @@ $ cargo run -- p2tr refund
 src/
 ├── main.rs      # エントリポイント、tracing初期化、CLIディスパッチ
 ├── cli.rs       # 実装済み: 2段サブコマンドの引数定義・検証・単体テスト
-├── htlc.rs      # 未実装: P2TR/P2WSHスクリプトとpreimage/claim/refundロジック
-├── wallet.rs    # 未実装: in-memory BDK walletと送金監視・TX作成
-└── electrum.rs  # 未実装: Electrum同期とウォレット接続
+├── htlc.rs      # 実装済み: P2TR/P2WSHスクリプトとpreimage/claim/refundロジック
+├── wallet.rs    # 実装済み: in-memory walletと署名済みclaim/refund TX作成
+└── electrum.rs  # 実装済み: Electrum接続、監視、UTXO取得、ブロードキャスト補助
 ```
 
-現在は`main.rs`と`cli.rs`まで実装済み。HTLC、wallet、Electrumモジュールは未実装で、依存クレートの導入は完了している。
+`main.rs`、`cli.rs`、`htlc.rs`、`wallet.rs`、`electrum.rs` は実装済み。claim/refund TX生成とブロードキャスト配線、ユニットテストまで完了している。
 
 ## 7. 依存クレート
 
@@ -106,7 +106,7 @@ CLI引数解析が必要になった場合は、クレート追加前に再度�
 - [ ] `cargo clippy --all-targets -- -D warnings` が通る
 - [ ] `cargo run -- --help` が usage を表示する
 - [ ] `cargo run -- p2wsh claim` と `cargo run -- p2tr refund` が仕様通り動く
-- [ ] P2WSH/P2TRのHTLCアドレス生成とclaim/refundトランザクション生成がテストされる
+- [x] P2WSH/P2TRのHTLCアドレス生成とclaim/refundトランザクション生成がテストされる
 - [ ] Electrum未起動時や送金未確認時に原因がstderrへ出て非0終了する
 
 ## データフロー（M2以降）
@@ -134,3 +134,4 @@ CLI引数解析が必要になった場合は、クレート追加前に再度�
 | 2026-11-28 | 初版（雛形） |
 | 2026-12-03 | M0で目的、CLI、HTLC仕様、wallet/backend、依存方針を確定 |
 | 2026-12-03 | M1のCLI walking skeleton、テスト、承認済み依存とtracing基盤を実装 |
+| 2026-12-03 | M2のHTLC UTXO取得、署名済みclaim/refund TX生成、ブロードキャスト配線を実装 |

@@ -6,7 +6,7 @@ use bdk_wallet::bitcoin::{
     },
     script::Builder,
     secp256k1::{Secp256k1, SecretKey},
-    taproot::TaprootBuilder,
+    taproot::{TaprootBuilder, TaprootSpendInfo},
 };
 
 pub const TIMEOUT_BLOCKS: u32 = 16;
@@ -25,6 +25,12 @@ pub struct Htlc {
     pub witness_script: ScriptBuf,
     pub address: Address,
     pub lock_height: u32,
+    pub preimage: [u8; 32],
+    pub claim_secret: SecretKey,
+    pub refund_secret: SecretKey,
+    pub taproot_claim_script: Option<ScriptBuf>,
+    pub taproot_refund_script: Option<ScriptBuf>,
+    pub taproot_spend_info: Option<TaprootSpendInfo>,
 }
 
 impl Htlc {
@@ -75,10 +81,34 @@ impl Htlc {
         witness_bytes.push(OP_ENDIF.to_u8());
         let witness_script = ScriptBuf::from_bytes(witness_bytes);
 
+        let mut taproot_spend_info = None;
+        let mut taproot_claim_script = None;
+        let mut taproot_refund_script = None;
         let address = match script_type {
             ScriptType::P2wsh => Address::p2wsh(&witness_script, network),
             ScriptType::P2tr => {
-                let (claim_leaf, refund_leaf) = tap_leaves(&claim_script, &refund_script)?;
+                let claim_xonly = XOnlyPublicKey::from(claim_secret.public_key(&secp));
+                let refund_xonly = XOnlyPublicKey::from(refund_secret.public_key(&secp));
+                let tap_claim = Builder::new()
+                    .push_opcode(OP_SIZE)
+                    .push_int(32)
+                    .push_opcode(OP_EQUALVERIFY)
+                    .push_opcode(OP_SHA256)
+                    .push_slice(hash)
+                    .push_opcode(OP_EQUALVERIFY)
+                    .push_slice(claim_xonly.serialize())
+                    .push_opcode(OP_CHECKSIG)
+                    .into_script();
+                let tap_refund = Builder::new()
+                    .push_int(lock_height as i64)
+                    .push_opcode(OP_CLTV)
+                    .push_opcode(OP_DROP)
+                    .push_slice(refund_xonly.serialize())
+                    .push_opcode(OP_CHECKSIG)
+                    .into_script();
+                taproot_claim_script = Some(tap_claim.clone());
+                taproot_refund_script = Some(tap_refund.clone());
+                let (claim_leaf, refund_leaf) = tap_leaves(&tap_claim, &tap_refund)?;
                 let internal_secret = SecretKey::from_slice(&[4; 32])
                     .map_err(|error| format!("invalid internal test key: {error}"))?;
                 let internal_key = XOnlyPublicKey::from(internal_secret.public_key(&secp));
@@ -88,6 +118,7 @@ impl Htlc {
                     .map_err(|error| format!("failed to build taproot: {error}"))?
                     .finalize(&secp, internal_key)
                     .map_err(|error| format!("failed to finalize taproot: {error:?}"))?;
+                taproot_spend_info = Some(taproot.clone());
                 Address::p2tr_tweaked(taproot.output_key(), network)
             }
         };
@@ -98,6 +129,12 @@ impl Htlc {
             witness_script,
             address,
             lock_height,
+            preimage,
+            claim_secret,
+            refund_secret,
+            taproot_claim_script,
+            taproot_refund_script,
+            taproot_spend_info,
         })
     }
 }

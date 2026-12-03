@@ -80,6 +80,23 @@ fn main() -> anyhow::Result<()> {
                             }
                         }
                     }
+
+                    let funding =
+                        electrum::funding_utxo(&electrum, htlc.address.script_pubkey().as_script())
+                            .map_err(|message| anyhow::anyhow!(message))?;
+                    let tx = wallet::build_claim_refund_tx(
+                        &funding,
+                        &htlc,
+                        destination.clone(),
+                        match command.action {
+                            cli::Action::Claim => cli::Action::Claim,
+                            cli::Action::Refund => cli::Action::Refund,
+                        },
+                    )
+                    .map_err(|message| anyhow::anyhow!(message))?;
+                    let txid = wallet::broadcast(&electrum, &tx)
+                        .map_err(|message| anyhow::anyhow!(message))?;
+                    println!("{txid}");
                     break;
                 }
 

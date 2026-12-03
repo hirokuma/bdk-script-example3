@@ -8,8 +8,8 @@
 |------|------|
 | 直近コミット | なし（初回コミット前・全ファイル untracked） |
 | 未コミットの変更 | 仕様文書、Cargo依存、walking skeleton、HTLC/Electrum/wallet基盤を更新 |
-| 直近の検証 | 2026-12-03 実行: build ✅ / test ✅（5 tests）/ clippy ✅ / fmt ✅ / --help ✅ |
-| 進行中タスク | M2進行中。P2TR/P2WSHアドレス、Electrum監視、in-memory wallet基盤は実装済み。claim/refund TX生成とブロードキャストは未実装 |
+| 直近の検証 | 2026-12-03 実行: build ✅ / test ✅（7 tests）/ clippy ✅ / fmt ✅ / --help ✅ |
+| 進行中タスク | M2完了。P2TR/P2WSHアドレス、Electrum監視、UTXO取得、claim/refund署名済みTX生成、ブロードキャストまで実装済み。M3異常系へ進む |
 | 引き継ぎ方法 | このファイルを更新 → `/newtask` で新タスク開始 → 冒頭で `PROGRESS.md` と `DESIGN.md` を読み3行で要約 |
 | 次にやること | HTLC UTXOの取得、claim/refundトランザクション作成、署名、ブロードキャスト、異常系テストを実装 |
 
@@ -21,8 +21,8 @@
 |----|------|------|----------|
 | M0 | 仕様確定（DESIGN.md の TODO と Q1〜Q3 を埋める） | ✅ | DESIGN.md に未記入項目がなく、Q1〜Q3の決定を記録済み |
 | M1 | walking skeleton（`--help` と最小サブコマンドが動く） | ✅ | 受け入れ条件の build/test/clippy/help が通る |
-| M2 | 主要機能の実装 | 🟨 | F1 の受け入れ条件を満たす |
-| M3 | 異常系・入力検証 | ⬜ | 異常系テストが通る |
+| M2 | 主要機能の実装 | ✅ | F1/F2/F3/F4の実装とユニットテストを満たす |
+| M3 | 異常系・入力検証 | 🟨 | 異常系テストが通る |
 | M4 | ドキュメント整備と仕上げ | ⬜ | README と DESIGN が実装と一致 |
 
 ## 決定事項ログ
@@ -42,11 +42,12 @@
 | 2026-12-03 | 2段サブコマンドのP2WSH/P2TRとclaim/refundのCLI解析を実装し、単体テストを追加 | M1のwalking skeletonを完了するため | src/cli.rs・src/main.rs |
 | 2026-12-03 | M1の全検証を通過し、M2でHTLCとwalletロジックへ進む状態を確認 | 現在の実装範囲を明確にするため | プロジェクト全体 |
 | 2026-12-03 | P2TR/P2WSH HTLCアドレスとElectrum 1秒監視の基盤を実装 | M2のHTLC生成・確認経路を先に検証可能にするため | src/htlc.rs・src/electrum.rs・src/wallet.rs・src/main.rs |
+| 2026-12-03 | HTLC funding UTXO取得、P2WSH/P2TR署名済みclaim/refund TX生成、Electrumブロードキャストを実装 | M2の資金確認からTX公開までを一貫して実装するため | src/electrum.rs・src/wallet.rs・src/main.rs |
 
 ## 引き継ぎメモ（セッション再開用）
 
-- 次にやること: M2。BDK in-memory walletとElectrum同期を接続し、P2WSH/P2TRのHTLC、claim/refund TX生成へ進む
-- 注意: M1のwalking skeletonは完了し、HTLC TX生成は未実装
+- 次にやること: M3。Electrum未起動、資金不在、複数UTXO、期限前refund、ブロードキャスト失敗の異常系テストと入力検証を実装する
+- 注意: M2のHTLC TX生成とブロードキャストは実装済み。外部Electrumが必要な結合検証は未実施
 - 新タスク開始時に貼る指示（例）:
   > `docs/PROGRESS.md` と `docs/DESIGN.md` を読んで、現状と次にやることを3行で要約してください。
   > まだコードは書かないでください。その後に M0 として Q1〜Q3 を私に質問してください。
@@ -70,6 +71,6 @@
 
 ## 残課題
 
-- claim/refundトランザクション生成・署名・ブロードキャスト
-- HTLC UTXOのTX取得とOutPoint対応付け
-- claim/refund用の異常系テストとタイムアウト検証
+- Electrum未起動・資金不在・複数UTXOの異常系テスト
+- 期限前refundのタイムアウト検証
+- READMEと実装の整合確認（M4）
