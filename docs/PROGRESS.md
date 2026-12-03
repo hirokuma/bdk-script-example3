@@ -7,11 +7,11 @@
 | 項目 | 内容 |
 |------|------|
 | 直近コミット | なし（初回コミット前・全ファイル untracked） |
-| 未コミットの変更 | 仕様文書、Cargo依存、walking skeleton、CLI/テストを更新 |
-| 直近の検証 | 2026-12-03 実行: build ✅ / test ✅（2 tests）/ clippy ✅ / fmt ✅ / --help ✅ |
-| 進行中タスク | M2進行中。依存導入とwalking skeletonは完了、HTLC主要ロジックは未着手 |
+| 未コミットの変更 | 仕様文書、Cargo依存、walking skeleton、HTLC/Electrum/wallet基盤を更新 |
+| 直近の検証 | 2026-12-03 実行: build ✅ / test ✅（5 tests）/ clippy ✅ / fmt ✅ / --help ✅ |
+| 進行中タスク | M2進行中。P2TR/P2WSHアドレス、Electrum監視、in-memory wallet基盤は実装済み。claim/refund TX生成とブロードキャストは未実装 |
 | 引き継ぎ方法 | このファイルを更新 → `/newtask` で新タスク開始 → 冒頭で `PROGRESS.md` と `DESIGN.md` を読み3行で要約 |
-| 次にやること | M2のin-memory wallet、Electrum同期、P2TR/P2WSH HTLCとclaim/refund TX生成を実装 |
+| 次にやること | HTLC UTXOの取得、claim/refundトランザクション作成、署名、ブロードキャスト、異常系テストを実装 |
 
 ## マイルストーン
 
@@ -41,6 +41,7 @@
 | 2026-12-03 | M2の承認済み依存をCargo.tomlへ追加し、INFO tracingとanyhowエラー処理を導入 | build/testが依存解決後も通る土台を作るため | M2依存・エラー処理 |
 | 2026-12-03 | 2段サブコマンドのP2WSH/P2TRとclaim/refundのCLI解析を実装し、単体テストを追加 | M1のwalking skeletonを完了するため | src/cli.rs・src/main.rs |
 | 2026-12-03 | M1の全検証を通過し、M2でHTLCとwalletロジックへ進む状態を確認 | 現在の実装範囲を明確にするため | プロジェクト全体 |
+| 2026-12-03 | P2TR/P2WSH HTLCアドレスとElectrum 1秒監視の基盤を実装 | M2のHTLC生成・確認経路を先に検証可能にするため | src/htlc.rs・src/electrum.rs・src/wallet.rs・src/main.rs |
 
 ## 引き継ぎメモ（セッション再開用）
 
@@ -69,7 +70,6 @@
 
 ## 残課題
 
-- P2TR/P2WSH HTLCスクリプトとアドレス生成
-- claim/refundトランザクション生成・ブロードキャスト
-- Electrumへの接続と1秒ポーリング
+- claim/refundトランザクション生成・署名・ブロードキャスト
+- HTLC UTXOのTX取得とOutPoint対応付け
 - claim/refund用の異常系テストとタイムアウト検証
