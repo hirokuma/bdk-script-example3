@@ -157,12 +157,17 @@ pub fn build_claim_refund_tx(
                 .ok_or_else(|| "failed to create P2TR control block".to_string())?;
             let witness = if matches!(action, cli::Action::Claim) {
                 vec![
-                    htlc.preimage.to_vec(),
                     signature.as_ref().to_vec(),
+                    htlc.preimage.to_vec(),
+                    leaf_script.as_bytes().to_vec(),
                     control_block.serialize(),
                 ]
             } else {
-                vec![signature.as_ref().to_vec(), control_block.serialize()]
+                vec![
+                    signature.as_ref().to_vec(),
+                    leaf_script.as_bytes().to_vec(),
+                    control_block.serialize(),
+                ]
             };
             tx.input[0].witness =
                 Witness::from_slice(&witness.iter().map(Vec::as_slice).collect::<Vec<_>>());
@@ -226,6 +231,23 @@ mod tests {
     }
 
     #[test]
+    fn p2tr_claim_tx_has_claim_witness() {
+        let htlc = Htlc::create(crate::htlc::ScriptType::P2tr, 100, Network::Regtest).unwrap();
+        let mut funding = funding(htlc.address.script_pubkey());
+        funding.txout.script_pubkey = htlc.address.script_pubkey();
+        let mut wallet = create_in_memory().unwrap();
+        let destination = wallet.reveal_next_address(KeychainKind::External).address;
+        let tx = build_claim_refund_tx(&funding, &htlc, destination, cli::Action::Claim).unwrap();
+
+        assert_eq!(tx.lock_time, LockTime::ZERO);
+        assert_eq!(tx.input[0].witness.iter().count(), 4);
+        assert_eq!(
+            tx.input[0].witness.iter().nth(1),
+            Some(htlc.preimage.as_slice())
+        );
+    }
+
+    #[test]
     fn p2tr_refund_tx_has_cltv_lock_and_witness() {
         let htlc = Htlc::create(crate::htlc::ScriptType::P2tr, 100, Network::Regtest).unwrap();
         let mut funding = funding(htlc.address.script_pubkey());
@@ -235,7 +257,7 @@ mod tests {
         let tx = build_claim_refund_tx(&funding, &htlc, destination, cli::Action::Refund).unwrap();
 
         assert_eq!(tx.lock_time.to_consensus_u32(), 116);
-        assert_eq!(tx.input[0].witness.iter().count(), 2);
+        assert_eq!(tx.input[0].witness.iter().count(), 3);
     }
 
     #[test]

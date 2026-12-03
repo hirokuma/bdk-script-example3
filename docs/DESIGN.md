@@ -105,7 +105,7 @@ CLI引数解析が必要になった場合は、クレート追加前に再度�
 - [ ] `cargo test` が全件通る
 - [ ] `cargo clippy --all-targets -- -D warnings` が通る
 - [ ] `cargo run -- --help` が usage を表示する
-- [ ] `cargo run -- p2wsh claim` と `cargo run -- p2tr refund` が仕様通り動く（外部Electrum結合検証は未実施）
+- [x] `cargo run -- p2wsh claim` と `cargo run -- p2tr refund` が仕様通り動く（ローカルElectrum結合検証済み）
 - [x] P2WSH/P2TRのHTLCアドレス生成とclaim/refundトランザクション生成がテストされる
 - [x] Electrum未起動時や送金未確認時に原因がstderrへ出て非0終了する
 
@@ -136,3 +136,4 @@ CLI引数解析が必要になった場合は、クレート追加前に再度�
 | 2026-12-03 | M1のCLI walking skeleton、テスト、承認済み依存とtracing基盤を実装 |
 | 2026-12-03 | M2のHTLC UTXO取得、署名済みclaim/refund TX生成、ブロードキャスト配線を実装 |
 | 2026-12-03 | M3の異常系と入力検証テスト、監視高さ・refund境界を実装 |
+| 2026-12-03 | M5のP2TR witness修正とローカルElectrum結合検証を完了 |

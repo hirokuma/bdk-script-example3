@@ -53,7 +53,7 @@ cargo run -- --help
 ## 現在の状態
 
 - P2WSH / P2TR の HTLC アドレス生成、claim / refund トランザクション生成、異常系テストを実装済み
-- ローカル Electrum による資金確認・ブロードキャスト失敗を含む結合検証は未実施
+- ローカル Electrum による P2WSH / P2TR claim、P2TR refund、停止時の接続失敗を結合検証済み
 
 詳細は [docs/DESIGN.md](docs/DESIGN.md)、進捗と決定事項は [docs/PROGRESS.md](docs/PROGRESS.md) を参照してください。
 

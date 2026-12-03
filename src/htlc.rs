@@ -178,6 +178,23 @@ mod tests {
 
         assert_eq!(htlc.lock_height, 116);
         assert!(htlc.address.to_string().starts_with("bcrt1p"));
+
+        let secp = Secp256k1::new();
+        let spend_info = htlc.taproot_spend_info.as_ref().unwrap();
+        let output_key = spend_info.output_key().to_x_only_public_key();
+
+        for leaf in [
+            htlc.taproot_claim_script.as_ref().unwrap(),
+            htlc.taproot_refund_script.as_ref().unwrap(),
+        ] {
+            let control_block = spend_info
+                .control_block(&(
+                    leaf.clone(),
+                    bdk_wallet::bitcoin::taproot::LeafVersion::TapScript,
+                ))
+                .unwrap();
+            assert!(control_block.verify_taproot_commitment(&secp, output_key, leaf,));
+        }
     }
 
     #[test]
