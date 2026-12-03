@@ -45,6 +45,9 @@ pub fn build_claim_refund_tx(
         .value
         .checked_sub(Amount::from_sat(HTLC_FEE_SATS))
         .ok_or_else(|| "HTLC funding amount is too small to pay the fee".to_string())?;
+    if output_value == Amount::ZERO {
+        return Err("HTLC funding amount leaves no output after the fee".to_string());
+    }
 
     let mut tx = Transaction {
         version: bdk_wallet::bitcoin::transaction::Version::TWO,
@@ -233,5 +236,35 @@ mod tests {
 
         assert_eq!(tx.lock_time.to_consensus_u32(), 116);
         assert_eq!(tx.input[0].witness.iter().count(), 2);
+    }
+
+    #[test]
+    fn rejects_funding_too_small_for_fee() {
+        let htlc = Htlc::create(crate::htlc::ScriptType::P2wsh, 100, Network::Regtest).unwrap();
+        let mut funding = funding(htlc.address.script_pubkey());
+        funding.txout.value = Amount::from_sat(HTLC_FEE_SATS - 1);
+        funding.txout.script_pubkey = htlc.address.script_pubkey();
+        let mut wallet = create_in_memory().unwrap();
+        let destination = wallet.reveal_next_address(KeychainKind::External).address;
+
+        assert_eq!(
+            build_claim_refund_tx(&funding, &htlc, destination, cli::Action::Claim).unwrap_err(),
+            "HTLC funding amount is too small to pay the fee"
+        );
+    }
+
+    #[test]
+    fn rejects_funding_equal_to_fee() {
+        let htlc = Htlc::create(crate::htlc::ScriptType::P2wsh, 100, Network::Regtest).unwrap();
+        let mut funding = funding(htlc.address.script_pubkey());
+        funding.txout.value = Amount::from_sat(HTLC_FEE_SATS);
+        funding.txout.script_pubkey = htlc.address.script_pubkey();
+        let mut wallet = create_in_memory().unwrap();
+        let destination = wallet.reveal_next_address(KeychainKind::External).address;
+
+        assert_eq!(
+            build_claim_refund_tx(&funding, &htlc, destination, cli::Action::Claim).unwrap_err(),
+            "HTLC funding amount leaves no output after the fee"
+        );
     }
 }

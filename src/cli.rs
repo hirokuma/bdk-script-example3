@@ -88,4 +88,36 @@ mod tests {
 
         assert!(parse(args).is_err());
     }
+
+    #[test]
+    fn rejects_unknown_action() {
+        let args = ["bdk-script-example3", "p2wsh", "redeem"]
+            .into_iter()
+            .map(str::to_string);
+
+        assert_eq!(parse(args).unwrap_err(), "unknown action: redeem");
+    }
+
+    #[test]
+    fn rejects_wrong_argument_count() {
+        let args = ["bdk-script-example3", "p2tr"]
+            .into_iter()
+            .map(str::to_string);
+
+        assert_eq!(
+            parse(args).unwrap_err(),
+            "usage: bdk-script-example3 <p2wsh|p2tr> <claim|refund>"
+        );
+    }
+
+    #[test]
+    fn help_arguments_are_not_commands() {
+        for help in ["-h", "--help"] {
+            let args = ["bdk-script-example3", help]
+                .into_iter()
+                .map(str::to_string);
+
+            assert_eq!(parse(args).unwrap(), None);
+        }
+    }
 }

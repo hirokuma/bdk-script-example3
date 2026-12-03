@@ -47,9 +47,8 @@ fn main() -> anyhow::Result<()> {
             );
             println!("{}", htlc.address);
 
-            let monitor_limit = start_height
-                .checked_add(htlc::MONITOR_LIMIT_BLOCKS)
-                .ok_or_else(|| anyhow::anyhow!("HTLC monitor height overflow"))?;
+            let monitor_limit =
+                htlc::monitor_limit(start_height).map_err(|message| anyhow::anyhow!(message))?;
 
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(1));
@@ -64,7 +63,7 @@ fn main() -> anyhow::Result<()> {
                             tracing::info!(tip, "HTLC funding confirmed for claim");
                         }
                         cli::Action::Refund => {
-                            if tip >= htlc.lock_height {
+                            if htlc::refund_allowed(tip, htlc.lock_height) {
                                 tracing::info!(
                                     tip,
                                     lock_height = htlc.lock_height,

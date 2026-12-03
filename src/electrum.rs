@@ -57,9 +57,67 @@ pub fn funding_utxo(client: &Client, script: &Script) -> Result<FundingUtxo, Str
         }
     }
 
-    match matches.as_slice() {
+    select_funding_utxo(&matches)
+}
+
+fn select_funding_utxo(matches: &[FundingUtxo]) -> Result<FundingUtxo, String> {
+    match matches {
         [funding] => Ok(funding.clone()),
         [] => Err("HTLC funding UTXO was not found".to_string()),
         _ => Err("multiple HTLC funding UTXOs were found".to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bdk_wallet::bitcoin::{Amount, ScriptBuf, Transaction, absolute::LockTime};
+
+    fn funding(vout: u32) -> FundingUtxo {
+        let previous_tx = Transaction {
+            version: bdk_wallet::bitcoin::transaction::Version::TWO,
+            lock_time: LockTime::ZERO,
+            input: Vec::new(),
+            output: vec![TxOut {
+                value: Amount::from_sat(100_000),
+                script_pubkey: ScriptBuf::new(),
+            }],
+        };
+        FundingUtxo {
+            outpoint: OutPoint {
+                txid: previous_tx.compute_txid(),
+                vout,
+            },
+            previous_tx,
+            txout: TxOut {
+                value: Amount::from_sat(100_000),
+                script_pubkey: ScriptBuf::new(),
+            },
+        }
+    }
+
+    #[test]
+    fn rejects_missing_funding_utxo() {
+        assert_eq!(
+            select_funding_utxo(&[]).unwrap_err(),
+            "HTLC funding UTXO was not found"
+        );
+    }
+
+    #[test]
+    fn rejects_multiple_funding_utxos() {
+        let matches = vec![funding(0), funding(1)];
+
+        assert_eq!(
+            select_funding_utxo(&matches).unwrap_err(),
+            "multiple HTLC funding UTXOs were found"
+        );
+    }
+
+    #[test]
+    fn accepts_single_funding_utxo() {
+        let matches = vec![funding(0)];
+
+        assert_eq!(select_funding_utxo(&matches).unwrap().outpoint.vout, 0);
     }
 }

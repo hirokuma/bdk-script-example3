@@ -12,6 +12,16 @@ use bdk_wallet::bitcoin::{
 pub const TIMEOUT_BLOCKS: u32 = 16;
 pub const MONITOR_LIMIT_BLOCKS: u32 = 32;
 
+pub fn monitor_limit(start_height: u32) -> Result<u32, String> {
+    start_height
+        .checked_add(MONITOR_LIMIT_BLOCKS)
+        .ok_or_else(|| "HTLC monitor height overflow".to_string())
+}
+
+pub fn refund_allowed(tip_height: u32, lock_height: u32) -> bool {
+    tip_height >= lock_height
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScriptType {
     P2wsh,
@@ -173,5 +183,20 @@ mod tests {
     #[test]
     fn timeout_overflow_is_rejected() {
         assert!(Htlc::create(ScriptType::P2wsh, u32::MAX, Network::Regtest).is_err());
+    }
+
+    #[test]
+    fn monitor_limit_overflow_is_rejected() {
+        assert_eq!(
+            monitor_limit(u32::MAX).unwrap_err(),
+            "HTLC monitor height overflow"
+        );
+    }
+
+    #[test]
+    fn refund_requires_lock_height() {
+        assert!(!refund_allowed(115, 116));
+        assert!(refund_allowed(116, 116));
+        assert!(refund_allowed(117, 116));
     }
 }
